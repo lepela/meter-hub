@@ -1,0 +1,140 @@
+<style>
+  .bar { container-type: inline-size; width: 100%; aspect-ratio: 4 / 1; background: #0e1014; color: #e7e9ee;
+         border-radius: 6px; overflow: hidden; font-family: "Segoe UI", "Malgun Gothic", sans-serif; box-sizing: border-box; padding: 1.1cqw; display: grid; gap: 0.8cqw; margin-top: 0.6rem; }
+  .bar * { box-sizing: border-box; }
+  .pnl { background: #171a21; border: 1px solid #232733; border-radius: 0.5cqw; padding: 0.8cqw 1cqw; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+  .ttl { font-size: 0.75cqw; color: #8a909c; letter-spacing: 0.04em; margin-bottom: 0.4cqw; display: flex; justify-content: space-between; }
+  .big { font-size: 2.4cqw; font-weight: 600; line-height: 1.05; font-variant-numeric: tabular-nums; }
+  .mid { font-size: 1.5cqw; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .sub { font-size: 0.7cqw; color: #8a909c; }
+  .dot { display: inline-block; width: 0.55cqw; height: 0.55cqw; border-radius: 50%; margin-right: 0.3cqw; vertical-align: middle; }
+  .c-cl { background: #d97757; } .c-cx { background: #19a974; } .c-km { background: #5b7cfa; } .c-gh { background: #a77bf3; } .c-az { background: #2bb3c0; }
+  .lg { font-size: 0.7cqw; color: #b5bac4; display: flex; gap: 0.9cqw; }
+  .lim { display: grid; grid-template-columns: 7.2cqw 1fr 2.6cqw 3.6cqw; align-items: center; gap: 0.5cqw; font-size: 0.72cqw; margin: 0.18cqw 0; }
+  .trk { height: 0.55cqw; background: #262a35; border-radius: 0.3cqw; overflow: hidden; }
+  .trk > i { display: block; height: 100%; border-radius: 0.3cqw; }
+  .pct { text-align: right; font-variant-numeric: tabular-nums; }
+  .rst { color: #8a909c; text-align: right; }
+  .kpi { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 0.6cqw; }
+  .kpi .pnl { justify-content: center; }
+  .hb { display: grid; grid-template-columns: 7cqw 1fr 3.2cqw; align-items: center; gap: 0.5cqw; font-size: 0.72cqw; margin: 0.22cqw 0; }
+  .stk { display: flex; height: 0.9cqw; border-radius: 0.2cqw; overflow: hidden; }
+  .chip { background: #171a21; border: 1px solid #232733; border-radius: 0.5cqw; padding: 0.5cqw 0.8cqw; display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+  svg.area { width: 100%; height: 100%; display: block; }
+  .note { font-size: 0.8rem; color: var(--text-secondary); margin-top: 0.4rem; }
+</style>
+
+<h2>1920×480 통합 대시보드 — 배치 세 가지</h2>
+<p class="subtitle">세 도구(Claude·Codex·Kimi)의 토큰은 같은 단위라 한 차트에 쌓고, 단위가 다른 Copilot 크레딧·Azure SQL vCore초는 한도 %로만 같은 줄에 둡니다. 숫자는 모두 예시입니다. 실제 바 모니터 비율(4:1)로 그렸습니다.</p>
+
+<div class="options">
+
+  <!-- A -->
+  <div class="option" data-choice="a" onclick="toggleSelect(this)">
+    <div class="letter">A</div>
+    <div class="content">
+      <h3>KPI · 실시간 흐름 · 한도 (3열)</h3>
+      <p>가장 흔한 사용량 대시보드 구성입니다. 왼쪽 숫자 4개, 가운데 분당 토큰 누적 영역 차트, 오른쪽 한도 막대 목록.</p>
+      <div class="bar" style="grid-template-columns: 1.05fr 2.5fr 1.45fr;">
+        <div class="kpi">
+          <div class="pnl"><div class="ttl">지금 분당 토큰</div><div class="mid">48.2k</div><div class="sub">5분 평균</div></div>
+          <div class="pnl"><div class="ttl">오늘 합계</div><div class="mid">12.4M</div><div class="sub">어제 같은 시각 대비 +18%</div></div>
+          <div class="pnl"><div class="ttl">API 환산</div><div class="mid">$38.20</div><div class="sub">정가 기준 추정</div></div>
+          <div class="pnl"><div class="ttl">활성 세션</div><div class="mid">5</div><div class="sub"><span class="dot c-cl"></span>3 <span class="dot c-cx"></span>1 <span class="dot c-km"></span>1</div></div>
+        </div>
+        <div class="pnl">
+          <div class="ttl"><span>분당 토큰 · 최근 60분</span><span class="lg"><span><span class="dot c-cl"></span>Claude</span><span><span class="dot c-cx"></span>Codex</span><span><span class="dot c-km"></span>Kimi</span></span></div>
+          <svg class="area" viewBox="0 0 600 150" preserveAspectRatio="none">
+            <g stroke="#232733" stroke-width="1"><line x1="0" y1="37" x2="600" y2="37"/><line x1="0" y1="75" x2="600" y2="75"/><line x1="0" y1="112" x2="600" y2="112"/></g>
+            <path fill="#d97757" fill-opacity=".85" d="M0,150 L0,110 L50,100 L100,95 L150,80 L200,85 L250,60 L300,70 L350,55 L400,65 L450,50 L500,45 L550,60 L600,40 L600,150 Z"/>
+            <path fill="#19a974" fill-opacity=".85" d="M0,110 L0,95 L50,88 L100,82 L150,70 L200,72 L250,50 L300,58 L350,45 L400,52 L450,40 L500,35 L550,48 L600,30 L600,40 L550,60 L500,45 L450,50 L400,65 L350,55 L300,70 L250,60 L200,85 L150,80 L100,95 L50,100 Z"/>
+            <path fill="#5b7cfa" fill-opacity=".85" d="M0,95 L0,88 L50,80 L100,75 L150,64 L200,66 L250,44 L300,50 L350,38 L400,45 L450,33 L500,28 L550,40 L600,22 L600,30 L550,48 L500,35 L450,40 L400,52 L350,45 L300,58 L250,50 L200,72 L150,70 L100,82 L50,88 Z"/>
+          </svg>
+        </div>
+        <div class="pnl">
+          <div class="ttl"><span>한도</span><span>리셋까지</span></div>
+          <div class="lim"><span><span class="dot c-cl"></span>Claude 5시간</span><div class="trk"><i class="c-cl" style="width:15%"></i></div><span class="pct">15%</span><span class="rst">2h 22m</span></div>
+          <div class="lim"><span><span class="dot c-cl"></span>Claude 주간</span><div class="trk"><i class="c-cl" style="width:35%"></i></div><span class="pct">35%</span><span class="rst">1d 21h</span></div>
+          <div class="lim"><span><span class="dot c-cx"></span>Codex 5시간</span><div class="trk"><i class="c-cx" style="width:42%"></i></div><span class="pct">42%</span><span class="rst">3h 05m</span></div>
+          <div class="lim"><span><span class="dot c-cx"></span>Codex 주간</span><div class="trk"><i class="c-cx" style="width:28%"></i></div><span class="pct">28%</span><span class="rst">4d 02h</span></div>
+          <div class="lim"><span><span class="dot c-km"></span>Kimi</span><div class="trk"><i class="c-km" style="width:9%"></i></div><span class="pct">9%</span><span class="rst">—</span></div>
+          <div class="lim"><span><span class="dot c-gh"></span>Copilot 크레딧</span><div class="trk"><i class="c-gh" style="width:61%"></i></div><span class="pct">61%</span><span class="rst">8d</span></div>
+          <div class="lim"><span><span class="dot c-az"></span>Azure SQL vCore</span><div class="trk"><i class="c-az" style="width:23%"></i></div><span class="pct">23%</span><span class="rst">8d</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- B -->
+  <div class="option" data-choice="b" onclick="toggleSelect(this)">
+    <div class="letter">B</div>
+    <div class="content">
+      <h3>타임라인 우선 (위 넓은 차트 + 아래 띠)</h3>
+      <p>가로 1920px 전부를 시간축에 씁니다. 최근 3시간 흐름이 길게 보이고, 숫자와 한도는 아래 한 줄 칩으로 줄입니다.</p>
+      <div class="bar" style="grid-template-rows: 1.9fr 1fr;">
+        <div class="pnl">
+          <div class="ttl"><span>분당 토큰 · 최근 3시간</span><span class="lg"><span><span class="dot c-cl"></span>Claude</span><span><span class="dot c-cx"></span>Codex</span><span><span class="dot c-km"></span>Kimi</span></span></div>
+          <svg class="area" viewBox="0 0 600 150" preserveAspectRatio="none">
+            <g stroke="#232733" stroke-width="1"><line x1="200" y1="0" x2="200" y2="150"/><line x1="400" y1="0" x2="400" y2="150"/></g>
+            <path fill="#d97757" fill-opacity=".85" d="M0,150 L0,120 L50,115 L100,130 L150,100 L200,90 L250,105 L300,70 L350,80 L400,60 L450,75 L500,55 L550,62 L600,45 L600,150 Z"/>
+            <path fill="#19a974" fill-opacity=".85" d="M0,120 L0,112 L50,108 L100,122 L150,92 L200,76 L250,95 L300,58 L350,70 L400,52 L450,66 L500,44 L550,52 L600,36 L600,45 L550,62 L500,55 L450,75 L400,60 L350,80 L300,70 L250,105 L200,90 L150,100 L100,130 L50,115 Z"/>
+            <path fill="#5b7cfa" fill-opacity=".85" d="M0,112 L0,104 L50,100 L100,116 L150,84 L200,70 L250,88 L300,50 L350,62 L400,44 L450,58 L500,36 L550,44 L600,28 L600,36 L550,52 L500,44 L450,66 L400,52 L350,70 L300,58 L250,95 L200,76 L150,92 L100,122 L50,108 Z"/>
+          </svg>
+        </div>
+        <div style="display:grid; grid-template-columns: repeat(4, 1fr) repeat(5, 1.15fr); gap: 0.6cqw;">
+          <div class="chip"><div class="sub">지금 분당</div><div class="mid">48.2k</div></div>
+          <div class="chip"><div class="sub">오늘 합계</div><div class="mid">12.4M</div></div>
+          <div class="chip"><div class="sub">API 환산</div><div class="mid">$38.20</div></div>
+          <div class="chip"><div class="sub">활성 세션</div><div class="mid">5</div></div>
+          <div class="chip"><div class="sub"><span class="dot c-cl"></span>Claude 5h · 주간</div><div class="mid">15% · 35%</div></div>
+          <div class="chip"><div class="sub"><span class="dot c-cx"></span>Codex 5h · 주간</div><div class="mid">42% · 28%</div></div>
+          <div class="chip"><div class="sub"><span class="dot c-km"></span>Kimi</div><div class="mid">9%</div></div>
+          <div class="chip"><div class="sub"><span class="dot c-gh"></span>Copilot 크레딧</div><div class="mid">61%</div></div>
+          <div class="chip"><div class="sub"><span class="dot c-az"></span>Azure SQL</div><div class="mid">23%</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- C -->
+  <div class="option" data-choice="c" onclick="toggleSelect(this)">
+    <div class="letter">C</div>
+    <div class="content">
+      <h3>분해 우선 (흐름 · 작업별 분해 · 한도)</h3>
+      <p>가운데를 "어느 작업에 무엇이 쓰이나"에 씁니다. 오늘 토큰을 프로젝트 폴더별 막대로 나누고, 막대 안을 도구 색으로 쪼갭니다.</p>
+      <div class="bar" style="grid-template-columns: 1.3fr 2.2fr 1.5fr;">
+        <div class="pnl">
+          <div class="ttl">지금 분당 토큰</div>
+          <div class="big">48.2k</div>
+          <div class="sub" style="margin-bottom:0.4cqw">오늘 12.4M · API 환산 $38.20</div>
+          <svg class="area" viewBox="0 0 600 150" preserveAspectRatio="none" style="flex:1">
+            <path fill="#d97757" fill-opacity=".85" d="M0,150 L0,110 L50,100 L100,95 L150,80 L200,85 L250,60 L300,70 L350,55 L400,65 L450,50 L500,45 L550,60 L600,40 L600,150 Z"/>
+            <path fill="#19a974" fill-opacity=".85" d="M0,110 L0,95 L50,88 L100,82 L150,70 L200,72 L250,50 L300,58 L350,45 L400,52 L450,40 L500,35 L550,48 L600,30 L600,40 L550,60 L500,45 L450,50 L400,65 L350,55 L300,70 L250,60 L200,85 L150,80 L100,95 L50,100 Z"/>
+            <path fill="#5b7cfa" fill-opacity=".85" d="M0,95 L0,88 L50,80 L100,75 L150,64 L200,66 L250,44 L300,50 L350,38 L400,45 L450,33 L500,28 L550,40 L600,22 L600,30 L550,48 L500,35 L450,40 L400,52 L350,45 L300,58 L250,50 L200,72 L150,70 L100,82 L50,88 Z"/>
+          </svg>
+        </div>
+        <div class="pnl">
+          <div class="ttl"><span>오늘 토큰 · 작업(폴더)별</span><span class="lg"><span><span class="dot c-cl"></span>Claude</span><span><span class="dot c-cx"></span>Codex</span><span><span class="dot c-km"></span>Kimi</span></span></div>
+          <div class="hb"><span>19_CJ_기술인증제</span><div class="stk" style="width:100%"><i class="c-cl" style="width:70%"></i><i class="c-cx" style="width:30%"></i></div><span class="pct">4.1M</span></div>
+          <div class="hb"><span>usage-monitor</span><div class="stk" style="width:78%"><i class="c-cl" style="width:55%"></i><i class="c-cx" style="width:25%"></i><i class="c-km" style="width:20%"></i></div><span class="pct">3.2M</span></div>
+          <div class="hb"><span>managed-app</span><div class="stk" style="width:52%"><i class="c-cl" style="width:100%"></i></div><span class="pct">2.1M</span></div>
+          <div class="hb"><span>씨젠 세미나</span><div class="stk" style="width:33%"><i class="c-cl" style="width:60%"></i><i class="c-km" style="width:40%"></i></div><span class="pct">1.4M</span></div>
+          <div class="hb"><span>sot-tracker</span><div class="stk" style="width:20%"><i class="c-cx" style="width:100%"></i></div><span class="pct">0.8M</span></div>
+          <div class="hb"><span>기타</span><div class="stk" style="width:20%"><i class="c-cl" style="width:50%"></i><i class="c-cx" style="width:20%"></i><i class="c-km" style="width:30%"></i></div><span class="pct">0.8M</span></div>
+        </div>
+        <div class="pnl">
+          <div class="ttl"><span>한도</span><span>리셋까지</span></div>
+          <div class="lim"><span><span class="dot c-cl"></span>Claude 5시간</span><div class="trk"><i class="c-cl" style="width:15%"></i></div><span class="pct">15%</span><span class="rst">2h 22m</span></div>
+          <div class="lim"><span><span class="dot c-cl"></span>Claude 주간</span><div class="trk"><i class="c-cl" style="width:35%"></i></div><span class="pct">35%</span><span class="rst">1d 21h</span></div>
+          <div class="lim"><span><span class="dot c-cx"></span>Codex 5시간</span><div class="trk"><i class="c-cx" style="width:42%"></i></div><span class="pct">42%</span><span class="rst">3h 05m</span></div>
+          <div class="lim"><span><span class="dot c-cx"></span>Codex 주간</span><div class="trk"><i class="c-cx" style="width:28%"></i></div><span class="pct">28%</span><span class="rst">4d 02h</span></div>
+          <div class="lim"><span><span class="dot c-km"></span>Kimi</span><div class="trk"><i class="c-km" style="width:9%"></i></div><span class="pct">9%</span><span class="rst">—</span></div>
+          <div class="lim"><span><span class="dot c-gh"></span>Copilot 크레딧</span><div class="trk"><i class="c-gh" style="width:61%"></i></div><span class="pct">61%</span><span class="rst">8d</span></div>
+          <div class="lim"><span><span class="dot c-az"></span>Azure SQL vCore</span><div class="trk"><i class="c-az" style="width:23%"></i></div><span class="pct">23%</span><span class="rst">8d</span></div>
+        </div>
+      </div>
+      <p class="note">작업(폴더)별 분해는 각 도구 기록에 작업 폴더 정보가 있어야 가능합니다. 세 도구 모두에 있는지는 아직 확인하지 않았습니다.</p>
+    </div>
+  </div>
+
+</div>
