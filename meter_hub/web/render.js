@@ -133,6 +133,14 @@
     return last ? `끊김 · 마지막 ${fmtClock(last)}` : "끊김";
   }
 
+  // 한도 한 줄의 신선도 문구. A안 목록과 B안 칩이 함께 쓴다
+  function limitNote(l, now, sources = {}) {
+    const src = l.key.split(":")[0];
+    if (l.source_state === "down") return downNote(src, sources);
+    if (l.source_state === "idle" && l.observed_at) return `관측 ${fmtAgo(l.observed_at, now)}`;
+    return "";
+  }
+
   function limitList(container, limits, now, sources = {}) {
     container.textContent = "";
     for (const l of limits) {
@@ -148,9 +156,7 @@
       fill.style.display = "block";
       node("span", "pct", l.reset_passed ? "리셋됨" : fmtPct(l.used_pct), row);
       node("span", "until", fmtUntil(l.resets_at, now), row);
-      let note = "";
-      if (l.source_state === "down") note = downNote(src, sources);
-      else if (l.source_state === "idle" && l.observed_at) note = `관측 ${fmtAgo(l.observed_at, now)}`;
+      const note = limitNote(l, now, sources);
       if (note) node("span", "note", note, row);
     }
   }
@@ -188,5 +194,5 @@
   }
 
   window.MH = { NAMES, COLORS, node, fmtTokens, fmtUntil, fmtAgo, fmtPct, fmtClock, stackedArea, requestStrip,
-                legend, limitList, kpiItems, kpis };
+                legend, limitNote, limitList, kpiItems, kpis };
 })();

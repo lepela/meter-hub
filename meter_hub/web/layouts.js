@@ -14,19 +14,31 @@
     return name && label.startsWith(name + " ") ? label.slice(name.length + 1) : label;
   }
 
-  // B안 한도 칩: 같은 출처의 한도를 한 칩에 묶는다
-  function groupLimits(limits) {
+  // B안 한도 칩: 같은 출처의 한도를 한 칩에 묶는다. 신선도 문구는 A안 목록과 같은 규칙(MH.limitNote)
+  function groupLimits(limits, now, sources = {}) {
     const groups = [], bySource = {};
     for (const l of limits) {
       const src = l.key.split(":")[0];
       let g = bySource[src];
-      if (!g) { g = bySource[src] = { source: src, labels: [], values: [], down: false }; groups.push(g); }
+      if (!g) { g = bySource[src] = { source: src, labels: [], values: [], down: false, note: "" }; groups.push(g); }
       g.labels.push(shortLabel(l.label, src));
       g.values.push(l.reset_passed ? "리셋됨" : MH.fmtPct(l.used_pct));
       if (l.source_state === "down") g.down = true;
+      if (!g.note) g.note = MH.limitNote(l, now, sources);
     }
     return groups.map(g => ({ source: g.source, title: `${MH.NAMES[g.source] || g.source} ${g.labels.join(" · ")}`,
-                              value: g.values.join(" · "), down: g.down }));
+                              value: g.values.join(" · "), down: g.down, note: g.note }));
+  }
+
+  // C안 큰 숫자 아래 요약 줄: [문구, 경고 여부]. API 환산이 Claude 전용 추정임을 적는다(스펙 §5)
+  function rateSummary(state) {
+    const items = MH.kpiItems(state);
+    const t = state.today || {};
+    const cost = t.cost_usd == null ? "—" : "$" + t.cost_usd.toFixed(2);
+    const warns = items.slice(0, 3).filter(i => i[3]).map(i => i[2]);
+    const text = `오늘 ${MH.fmtTokens(t.tokens)} · API 환산 ${cost} (Claude만 · 정가 추정)` +
+                 (warns.length ? ` · ${warns.join(" · ")}` : "");
+    return [text, warns.length > 0];
   }
 
   // C안 막대: 출처마다 네 종류 합(캐시 포함)을 가장 큰 출처 기준 비율로, 막대 안은 종류별 조각
@@ -114,13 +126,13 @@
         MH.node("span", "value", value, chip);
         MH.node("span", "sub" + (warn ? " warn" : ""), sub, chip);
       }
-      for (const g of groupLimits(state.limits || [])) {
+      for (const g of groupLimits(state.limits || [], state.now, state.sources || {})) {
         const chip = MH.node("div", "chip limit" + (g.down ? " down" : ""), null, box);
         const head = MH.node("span", "title", null, chip);
         MH.node("span", `dot c-${g.source}`, null, head);
         MH.node("span", null, g.title, head);
         MH.node("span", "value", g.value, chip);
-        MH.node("span", "sub" + (g.down ? " warn" : ""), g.down ? "끊김" : "", chip);
+        MH.node("span", "sub" + (g.down ? " warn" : ""), g.note, chip);
       }
     },
   };
@@ -140,14 +152,12 @@
       </section>
       ${LIMITS}`,
     fill(state) {
-      const items = MH.kpiItems(state);
-      $("rate-big").textContent = items[0][1];
       const t = state.today || {};
-      const cost = t.cost_usd == null ? "—" : "$" + t.cost_usd.toFixed(2);
+      $("rate-big").textContent = MH.kpiItems(state)[0][1];
+      const [summary, warn] = rateSummary(state);
       const sub = $("rate-sub");
-      const warns = [items[0], items[1], items[2]].filter(i => i[3]).map(i => i[2]);
-      sub.textContent = `오늘 ${MH.fmtTokens(t.tokens)} · API 환산 ${cost}` + (warns.length ? ` · ${warns.join(" · ")}` : "");
-      sub.className = "sub" + (warns.length ? " warn" : "");
+      sub.textContent = summary;
+      sub.className = "sub" + (warn ? " warn" : "");
       drawFlow(state, 60, []);
       const types = $("types");
       types.textContent = "";
@@ -183,6 +193,7 @@
   };
 
   MH.groupLimits = groupLimits;
+  MH.rateSummary = rateSummary;
   MH.typeBars = typeBars;
   MH.layouts = { a, b, c };
 })();
