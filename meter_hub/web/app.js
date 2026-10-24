@@ -17,7 +17,7 @@
     const kimiState = (src.kimi || {}).state;
     MH.requestStrip($("strip"), state.kimi_requests, kimiState);
     $("kimi-tag").textContent = kimiState === "down" ? "끊김" : "";
-    MH.limitList($("limits"), state.limits || [], now);
+    MH.limitList($("limits"), state.limits || [], now, src);
   }
 
   function render(state) {

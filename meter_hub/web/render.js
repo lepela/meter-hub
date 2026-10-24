@@ -102,39 +102,56 @@
     });
   }
 
+  // 상태 값은 늘 textContent로 넣는다. innerHTML에 넣지 않는다
+  function node(tag, className, text, parent) {
+    const n = document.createElement(tag);
+    if (className) n.className = className;
+    if (text != null) n.textContent = text;
+    if (parent) parent.appendChild(n);
+    return n;
+  }
+
+  function fmtClock(ts) {
+    const d = new Date(ts * 1000);
+    return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+  }
+
+  // 상태(sources)에 없는 출처는 설정에서 끈 것이다. 그리지 않는다
   function legend(container, names, sources) {
     container.textContent = "";
     for (const k of names) {
-      const st = (sources[k] || {}).state || "down";
-      const item = document.createElement("span");
-      item.className = "item" + (st === "down" ? " down" : "");
-      item.innerHTML = `<span class="dot c-${k}"></span>${NAMES[k]}${st === "down" ? " · 끊김" : ""}`;
-      container.appendChild(item);
+      if (!sources[k]) continue;
+      const down = sources[k].state === "down";
+      const item = node("span", "item" + (down ? " down" : ""), null, container);
+      node("span", `dot c-${k}`, null, item);
+      node("span", null, NAMES[k] + (down ? " · 끊김" : ""), item);
     }
   }
 
-  function limitList(container, limits, now) {
+  function downNote(src, sources) {
+    const last = (sources[src] || {}).last_success_at;
+    return last ? `끊김 · 마지막 ${fmtClock(last)}` : "끊김";
+  }
+
+  function limitList(container, limits, now, sources = {}) {
     container.textContent = "";
     for (const l of limits) {
       const src = l.key.split(":")[0];
-      const row = document.createElement("div");
-      row.className = "lim" + (l.source_state === "down" ? " down" : "");
-      const pct = l.reset_passed ? "리셋됨" : fmtPct(l.used_pct);
+      const row = node("div", "lim" + (l.source_state === "down" ? " down" : ""), null, container);
+      const name = node("span", "name", null, row);
+      node("span", `dot c-${src}`, null, name);
+      node("span", null, l.label, name);
+      const track = node("span", "track", null, row);
+      const fill = node("span", `fill c-${src}`, null, track);
       const width = l.reset_passed || l.used_pct == null ? 0 : Math.min(100, Math.max(0, l.used_pct));
-      row.innerHTML =
-        `<span class="name"><span class="dot c-${src}"></span>${l.label}</span>` +
-        `<span class="track"><span class="fill c-${src}" style="width:${width}%;display:block"></span></span>` +
-        `<span class="pct">${pct}</span><span class="until">${fmtUntil(l.resets_at, now)}</span>`;
+      fill.style.width = width + "%";
+      fill.style.display = "block";
+      node("span", "pct", l.reset_passed ? "리셋됨" : fmtPct(l.used_pct), row);
+      node("span", "until", fmtUntil(l.resets_at, now), row);
       let note = "";
-      if (l.source_state === "down") note = "끊김";
+      if (l.source_state === "down") note = downNote(src, sources);
       else if (l.source_state === "idle" && l.observed_at) note = `관측 ${fmtAgo(l.observed_at, now)}`;
-      if (note) {
-        const n = document.createElement("span");
-        n.className = "note";
-        n.textContent = note;
-        row.appendChild(n);
-      }
-      container.appendChild(row);
+      if (note) node("span", "note", note, row);
     }
   }
 

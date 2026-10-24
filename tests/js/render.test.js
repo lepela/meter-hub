@@ -1,0 +1,46 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { load, FakeNode } = require("./dom");
+
+const { window } = load(["render.js"]);
+const MH = window.MH;
+const NOW = 1_792_742_700;
+
+function hhmm(ts) {
+  const d = new Date(ts * 1000);
+  return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+}
+
+test("한도 라벨은 HTML로 해석하지 않는다", () => {
+  const box = new FakeNode("div");
+  const label = '<img src=x onerror="window.injected=1">';
+  MH.limitList(box, [{ key: "azsql:prod", label, used_pct: 10, resets_at: NOW + 60, observed_at: NOW,
+                      source_state: "ok", reset_passed: false }], NOW, {});
+  assert.ok(!box.allHtml().includes("<img"), "라벨이 innerHTML로 들어갔다");
+  assert.ok(box.textContent.includes(label), "라벨이 글자로 보이지 않는다");
+});
+
+test("범례는 상태에 있는 출처만 그린다(설정에서 끈 출처는 뺀다)", () => {
+  const box = new FakeNode("div");
+  MH.legend(box, ["claude", "codex"], { claude: { state: "ok" } });
+  assert.equal(box.children.length, 1);
+  assert.ok(!box.textContent.includes("Codex"));
+});
+
+test("값이 있던 출처가 끊기면 한도 줄에 마지막 갱신 시각을 쓴다", () => {
+  const box = new FakeNode("div");
+  const last = NOW - 3600;
+  MH.limitList(box, [{ key: "kimi:limit5h", label: "Kimi 5시간", used_pct: 40, resets_at: NOW + 600,
+                      observed_at: NOW - 3700, source_state: "down", reset_passed: false }],
+               NOW, { kimi: { state: "down", last_success_at: last } });
+  assert.ok(box.textContent.includes(`끊김 · 마지막 ${hhmm(last)}`), box.textContent);
+});
+
+test("한 번도 받지 못하고 끊긴 출처는 「끊김」만 쓴다", () => {
+  const box = new FakeNode("div");
+  MH.limitList(box, [{ key: "kimi:limit5h", label: "Kimi · limit5h", used_pct: null, resets_at: null,
+                      observed_at: null, source_state: "down", reset_passed: false }],
+               NOW, { kimi: { state: "down", last_success_at: null } });
+  assert.ok(box.textContent.includes("끊김"));
+  assert.ok(!box.textContent.includes("마지막"));
+});
