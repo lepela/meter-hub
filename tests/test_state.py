@@ -1,0 +1,124 @@
+import unittest
+
+from meter_hub.config import load_config
+from meter_hub.history import MinuteBuffer
+from meter_hub.model import Bins, Limit, Reading, Today
+from meter_hub.runner import SourceStatus
+from meter_hub.state import Hub, build_state
+
+NOW = 1_792_742_700          # 분 경계(60의 배수)
+
+
+class FakeRunner:
+    def __init__(self, reading, state="ok"):
+        self.reading = reading
+        self._state = state
+
+    def status(self):
+        return SourceStatus(self._state, 3 if self._state == "down" else 0, None, None)
+
+
+class FakeClock:
+    def __init__(self, t):
+        self.t = t
+
+    def __call__(self):
+        return self.t
+
+
+def config(limits=None):
+    c = load_config(None)
+    if limits is not None:
+        c.limits = limits
+    return c
+
+
+def lim(key, resets_at=NOW + 3600):
+    return Limit(key, key, 10.0, resets_at, NOW - 60)
+
+
+class BuildStateTest(unittest.TestCase):
+    def build(self, runners, buffers=None, cfg=None):
+        return build_state(runners, buffers or {}, cfg or config(), NOW, started_at=NOW - 100)
+
+    def test_limits_follow_config_order_and_skip_missing(self):
+        runners = {"claude": FakeRunner(Reading("claude", limits=[lim("claude:5h")])),
+                   "kimi": FakeRunner(Reading("kimi", limits=[lim("kimi:limit5h")]))}
+        s = self.build(runners, cfg=config(["kimi:limit5h", "claude:5h", "azsql:prod"]))
+        self.assertEqual([l["key"] for l in s["limits"]], ["kimi:limit5h", "claude:5h"])
+
+    def test_disabled_source_limits_are_dropped(self):
+        cfg = config(["kimi:limit5h", "claude:5h"])
+        next(x for x in cfg.sources if x.name == "kimi").enabled = False
+        runners = {"claude": FakeRunner(Reading("claude", limits=[lim("claude:5h")])),
+                   "kimi": FakeRunner(Reading("kimi", limits=[lim("kimi:limit5h")]))}
+        self.assertEqual([l["key"] for l in self.build(runners, cfg=cfg)["limits"]], ["claude:5h"])
+
+    def test_reset_passed_flag(self):
+        runners = {"claude": FakeRunner(Reading("claude", limits=[lim("claude:5h", resets_at=NOW - 1)]))}
+        self.assertTrue(self.build(runners)["limits"][0]["reset_passed"])
+
+    def test_rate_now_excludes_current_minute(self):
+        claude = MinuteBuffer()
+        claude.merge(Bins(NOW - 5 * 60, 60, [10, 10, 10, 10, 10, 999]))
+        s = self.build({}, buffers={"claude": claude, "codex": MinuteBuffer()})
+        self.assertEqual(s["rate_now"], 10)
+        self.assertEqual(len(s["minutes"]["series"]["claude"]), 180)
+        self.assertEqual(s["minutes"]["series"]["claude"][-1], 999)
+
+    def test_today_totals_exclude_cache(self):
+        runners = {"claude": FakeRunner(Reading("claude", today=Today(1, 2, 100, 100, 3), cost_today_usd=1.5)),
+                   "kimi": FakeRunner(Reading("kimi", today=Today(10, 20, 500, 0, 4)))}
+        t = self.build(runners)["today"]
+        self.assertEqual((t["tokens"], t["requests"], t["cost_usd"]), (33, 7, 1.5))
+        self.assertEqual(t["by_source"]["kimi"]["cache_read"], 500)
+
+    def test_down_source_keeps_last_values(self):
+        runners = {"claude": FakeRunner(Reading("claude", limits=[lim("claude:5h")]), state="down")}
+        s = self.build(runners)
+        self.assertEqual(s["limits"][0]["source_state"], "down")
+        self.assertEqual(s["sources"]["claude"]["state"], "down")
+
+    def test_kimi_requests_and_started_at(self):
+        runners = {"kimi": FakeRunner(Reading("kimi", request_bins=Bins(1000, 600, [3, 0])))}
+        s = self.build(runners)
+        self.assertEqual(s["kimi_requests"], {"start_ts": 1000, "bin_seconds": 600, "values": [3, 0]})
+        self.assertEqual(s["started_at"], NOW - 100)
+        self.assertEqual(s["layout"], {"default": "a", "rotate_seconds": 0})
+
+    def test_runner_without_reading(self):
+        s = self.build({"codex": FakeRunner(None, state="idle")})
+        self.assertEqual((s["limits"], s["sources"]["codex"]["observed_at"], s["kimi_requests"]), ([], None, None))
+
+
+class HubTest(unittest.TestCase):
+    def test_hub_notify_throttles_to_one_per_second(self):
+        clock = FakeClock(NOW)
+        hub = Hub(config(), {"claude": FakeRunner(Reading("claude"))}, clock=clock)
+        q = hub.subscribe()
+        for _ in range(3):
+            hub.notify()
+            clock.t += 0.1
+        self.assertEqual(q.qsize(), 1)
+        clock.t += 1.1
+        hub.notify()
+        self.assertEqual(q.qsize(), 2)
+
+    def test_notify_merges_minute_tokens_into_buffer(self):
+        clock = FakeClock(NOW)
+        reading = Reading("claude", minute_tokens=Bins(NOW - 60, 60, [7, 8]))
+        hub = Hub(config(), {"claude": FakeRunner(reading)}, clock=clock)
+        hub.notify()
+        self.assertEqual(hub.state()["minutes"]["series"]["claude"][-2:], [7, 8])
+
+    def test_unsubscribe_stops_delivery(self):
+        clock = FakeClock(NOW)
+        hub = Hub(config(), {}, clock=clock)
+        q = hub.subscribe()
+        hub.unsubscribe(q)
+        hub.notify()
+        self.assertEqual(q.qsize(), 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

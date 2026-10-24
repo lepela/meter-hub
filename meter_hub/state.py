@@ -1,0 +1,103 @@
+"""러너들의 값을 화면 상태 하나로 합친다."""
+import queue
+import threading
+import time
+from dataclasses import asdict
+
+from .config import Config
+from .history import MinuteBuffer
+
+STACKED = ("claude", "codex")      # 분당 토큰 차트에 쌓는 출처
+RATE_MINUTES = 5
+NOTIFY_MIN_INTERVAL = 1.0
+
+
+def build_state(runners: dict, buffers: dict, config: Config, now: float, started_at: float) -> dict:
+    disabled = {s.name for s in config.sources if not s.enabled}
+    active = {name: r for name, r in runners.items() if name not in disabled}
+
+    sources, limits_by_key, today_by_source = {}, {}, {}
+    cost = kimi_requests = None
+    for name, runner in active.items():
+        status, reading = runner.status(), runner.reading
+        sources[name] = {"state": status.state, "failures": status.failures,
+                         "last_success_at": status.last_success_at,
+                         "observed_at": reading.observed_at if reading else None}
+        if reading is None:
+            continue
+        for limit in reading.limits:
+            limits_by_key[limit.key] = {**asdict(limit), "source_state": status.state,
+                                        "reset_passed": limit.reset_passed(now)}
+        if reading.today is not None:
+            today_by_source[name] = asdict(reading.today)
+        if name == "claude":
+            cost = reading.cost_today_usd
+        if name == "kimi" and reading.request_bins is not None:
+            kimi_requests = asdict(reading.request_bins)
+
+    series, start_ts = {}, None
+    for name in STACKED:
+        bins = (buffers.get(name) or MinuteBuffer()).series(int(now))
+        series[name], start_ts = bins.values, bins.start_ts
+    summed = [sum(col) for col in zip(*series.values())]
+    recent = summed[-1 - RATE_MINUTES:-1]
+    rate_now = int(sum(recent) / len(recent)) if recent else 0
+
+    return {
+        "now": now,
+        "started_at": started_at,
+        "layout": {"default": config.layout_default, "rotate_seconds": config.rotate_seconds},
+        "sources": sources,
+        "limits": [limits_by_key[k] for k in config.limits if k in limits_by_key],
+        "minutes": {"start_ts": start_ts, "bin_seconds": 60, "series": series},
+        "rate_now": rate_now,
+        "today": {"by_source": today_by_source,
+                  "tokens": sum(t["input"] + t["output"] for t in today_by_source.values()),
+                  "requests": sum(t["requests"] for t in today_by_source.values()),
+                  "cost_usd": cost},
+        "kimi_requests": kimi_requests,
+    }
+
+
+class Hub:
+    def __init__(self, config: Config, runners: dict, clock=time.time):
+        self.config, self.runners, self._clock = config, runners, clock
+        self.started_at = clock()
+        self.buffers = {name: MinuteBuffer() for name in STACKED}
+        self._subscribers: list[queue.Queue] = []
+        self._lock = threading.Lock()
+        self._last_sent = float("-inf")
+
+    def state(self) -> dict:
+        return build_state(self.runners, self.buffers, self.config, self._clock(), self.started_at)
+
+    def subscribe(self) -> queue.Queue:
+        q = queue.Queue(maxsize=16)
+        with self._lock:
+            self._subscribers.append(q)
+        return q
+
+    def unsubscribe(self, q: queue.Queue) -> None:
+        with self._lock:
+            if q in self._subscribers:
+                self._subscribers.remove(q)
+
+    def notify(self) -> None:
+        """러너 값이 바뀌었다. 버퍼에는 늘 병합하고, 구독자 알림은 1초에 한 번까지만 보낸다(넘친 알림은 버린다)."""
+        for name in STACKED:
+            runner = self.runners.get(name)
+            reading = runner.reading if runner else None
+            if reading is not None and reading.minute_tokens is not None:
+                self.buffers[name].merge(reading.minute_tokens)
+        with self._lock:
+            now = self._clock()
+            if now - self._last_sent < NOTIFY_MIN_INTERVAL:
+                return
+            self._last_sent = now
+            subscribers = list(self._subscribers)
+        state = self.state()
+        for q in subscribers:
+            try:
+                q.put_nowait(state)
+            except queue.Full:
+                pass                       # 느린 구독자. 다음 알림이나 5초 주기 재전송이 따라잡는다
