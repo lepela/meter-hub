@@ -133,6 +133,14 @@
     return last ? `끊김 · 마지막 ${fmtClock(last)}` : "끊김";
   }
 
+  // 한도 한 줄의 신선도 문구. A안 목록과 B안 칩이 함께 쓴다
+  function limitNote(l, now, sources = {}) {
+    const src = l.key.split(":")[0];
+    if (l.source_state === "down") return downNote(src, sources);
+    if (l.source_state === "idle" && l.observed_at) return `관측 ${fmtAgo(l.observed_at, now)}`;
+    return "";
+  }
+
   function limitList(container, limits, now, sources = {}) {
     container.textContent = "";
     for (const l of limits) {
@@ -148,9 +156,7 @@
       fill.style.display = "block";
       node("span", "pct", l.reset_passed ? "리셋됨" : fmtPct(l.used_pct), row);
       node("span", "until", fmtUntil(l.resets_at, now), row);
-      let note = "";
-      if (l.source_state === "down") note = downNote(src, sources);
-      else if (l.source_state === "idle" && l.observed_at) note = `관측 ${fmtAgo(l.observed_at, now)}`;
+      const note = limitNote(l, now, sources);
       if (note) node("span", "note", note, row);
     }
   }
@@ -166,11 +172,12 @@
     return notes.length ? [notes.join(" · "), true] : [base, false];
   }
 
-  function kpis(container, state) {
+  // 숫자 4개: [제목, 값, 보조 문구, 경고 여부]. A안 카드와 B안 칩이 함께 쓴다
+  function kpiItems(state) {
     const t = state.today || {};
     const rateDown = state.rate_down || [];
     const claudeMissing = (t.missing || []).includes("claude"), claudeStale = (t.stale || []).includes("claude");
-    const items = [
+    return [
       ["지금 분당 토큰", fmtTokens(state.rate_now),
        ...(rateDown.length ? [`끊김: ${names(rateDown)}`, true] : ["5분 평균 · 캐시 제외", false])],
       ["오늘 합계", fmtTokens(t.tokens), ...partialNote(t, "캐시 제외")],
@@ -178,10 +185,14 @@
        ...(claudeMissing ? ["Claude 값 없음", true] : claudeStale ? ["끊기기 전 값", true] : ["Claude만 · 정가 추정", false])],
       ["오늘 요청 수", (t.requests ?? 0).toLocaleString("en-US"), ...partialNote(t, "Claude · Codex · Kimi")],
     ];
-    container.innerHTML = items.map(([title, value, sub, warn]) =>
+  }
+
+  function kpis(container, state) {
+    container.innerHTML = kpiItems(state).map(([title, value, sub, warn]) =>
       `<div class="kpi"><span class="title">${title}</span><span class="value">${value}</span>` +
       `<span class="sub${warn ? " warn" : ""}">${sub}</span></div>`).join("");
   }
 
-  window.MH = { fmtTokens, fmtUntil, fmtAgo, fmtPct, stackedArea, requestStrip, legend, limitList, kpis };
+  window.MH = { NAMES, COLORS, node, fmtTokens, fmtUntil, fmtAgo, fmtPct, fmtClock, stackedArea, requestStrip,
+                legend, limitNote, limitList, kpiItems, kpis };
 })();

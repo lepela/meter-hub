@@ -1,4 +1,7 @@
-"""화면 JS 시험(tests/js/*.test.js)을 Node 내장 시험 실행기로 돌린다. Node가 없으면 건너뛴다."""
+"""화면 JS 시험(tests/js/*.test.js)을 Node 내장 시험 실행기로 돌린다. Node가 없으면 건너뛴다.
+
+Node 24의 --test는 폴더 인자를 받지 않는다. 파일을 하나씩 넘긴다.
+"""
 import shutil
 import subprocess
 import unittest
