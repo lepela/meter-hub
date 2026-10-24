@@ -16,6 +16,15 @@ SILENT = threading.Event()
 
 class _Handler(BaseHTTPRequestHandler):
     def do_GET(self):
+        if self.path == "/truncated":       # chunked 응답을 선언한 길이보다 짧게 보내고 끊는다
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.send_header("Transfer-Encoding", "chunked")
+            self.end_headers()
+            self.wfile.write(b"40\r\nevent: snapshot\n")
+            self.wfile.flush()
+            self.close_connection = True
+            return
         if self.path == "/silent":          # 헤더만 보내고 데이터 없이 기다린다
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream")
@@ -69,6 +78,10 @@ class FetchTest(unittest.TestCase):
             self.assertRaises(StreamTimeout, lambda: next(iter_sse(self.url("/silent"), timeout=0.5)))
         finally:
             SILENT.set()
+
+    def test_iter_sse_truncated_chunked_body_raises_fetch_error(self):
+        with self.assertRaises(FetchError):
+            list(iter_sse(self.url("/truncated"), timeout=5))
 
     def test_iter_sse_http_error_raises(self):
         self.assertRaises(FetchError, lambda: next(iter_sse(self.url("/500"))))

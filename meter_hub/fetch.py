@@ -1,4 +1,5 @@
 """계측기 출구를 GET으로 읽는다. 다른 메서드는 쓰지 않는다."""
+import http.client
 import json
 import socket
 import urllib.error
@@ -44,8 +45,8 @@ def iter_sse(url: str, timeout: float = 90) -> Iterator[tuple[str, str]]:
                 raw = resp.readline()
             except (socket.timeout, TimeoutError) as exc:
                 raise StreamTimeout("SSE 대기 시간 초과") from exc
-            except OSError as exc:
-                raise FetchError(str(exc)) from exc
+            except (OSError, http.client.HTTPException) as exc:   # IncompleteRead는 OSError가 아니다
+                raise FetchError(f"SSE 전송 중단: {exc!r}") from exc
             if not raw:
                 return
             line = raw.decode("utf-8").rstrip("\r\n")

@@ -90,6 +90,25 @@ class SourceRunnerTest(unittest.TestCase):
         self.assertIsNotNone(r.reading)
 
 
+    def test_sse_loop_survives_unexpected_exception(self):
+        stop = threading.Event()
+        attempts = []
+
+        def fake_sse(url, timeout=90):
+            attempts.append(1)
+            if len(attempts) == 1:
+                raise RuntimeError("전송 중 예상하지 못한 오류")
+            stop.set()
+            return iter(())
+
+        r = self.runner(sse_url="http://127.0.0.1:4318/stream", iter_sse=fake_sse,
+                        get_json=lambda url, timeout=10: _raise_or(FetchError("down")))
+        r._stop = stop
+        r._loop()
+        self.assertEqual(len(attempts), 2)
+        self.assertGreaterEqual(r.status().failures, 1)
+
+
 class FixtureRunnerTest(unittest.TestCase):
     def test_fixture_runner_reads_file_and_is_ok(self):
         r = FixtureRunner("claude", FIXTURES / "claude.json", clock=FakeClock(0))

@@ -92,7 +92,7 @@ class SourceRunner:
                         break
             except fetch.StreamTimeout:
                 continue                  # 데이터가 없을 뿐이다. 실패로 세지 않고 다시 연결한다
-            except fetch.FetchError as exc:
+            except Exception as exc:      # 예상하지 못한 예외도 스레드를 끝내지 않고 실패로 센다
                 self._fail(exc)
             self.poll_once()              # 연결이 끊겼다. 한 번 읽어 값을 잇고 잠시 뒤 다시 연결한다
             self._stop.wait(SSE_RETRY_SECONDS)
