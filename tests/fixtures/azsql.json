@@ -1,0 +1,27 @@
+{
+  "polled_at": "2026-10-24T13:21:33.686695+00:00",
+  "ok": true,
+  "error": null,
+  "databases": [
+    {
+      "key": "prod",
+      "label": "운영",
+      "name": "cert-study-prod",
+      "ok": true,
+      "error": null,
+      "remaining_pct": 82.8,
+      "reset_at": "2026-11-01T00:00:00+00:00",
+      "as_of": "2026-10-23T18:00:00Z"
+    },
+    {
+      "key": "dev",
+      "label": "개발",
+      "name": "cert-study-dev",
+      "ok": true,
+      "error": null,
+      "remaining_pct": null,
+      "reset_at": "2026-11-01T00:00:00+00:00",
+      "as_of": null
+    }
+  ]
+}
