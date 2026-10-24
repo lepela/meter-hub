@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "meter-hub"
+version = "0.0.1"
+description = "계측기 출구를 모아 1920×480 바 모니터 한 화면에 보여 주는 로컬 허브"
+requires-python = ">=3.11"
+dependencies = []
+
+[tool.setuptools.packages.find]
+include = ["meter_hub*"]
+
+[tool.setuptools.package-data]
+meter_hub = ["web/*"]

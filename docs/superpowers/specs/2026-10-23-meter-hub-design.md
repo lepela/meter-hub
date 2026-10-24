@@ -48,6 +48,7 @@
 | Azure SQL (`azsql-meter`) | `GET 127.0.0.1:4328/api/state` | 없음 | 매시 5분 | `databases[]`의 `remaining_pct`·`reset_at`·`stale`, `polled_at` | 토큰. 단위가 vCore초이고 값은 **남은** %다 |
 | Copilot (`GhcpMeter`) | 없음 | — | — | — | 코드가 없다(제안 단계). `CopilotUsage`는 CSV만 있고 마지막 갱신 2026-08-26 |
 
+- M0 실측(2026-10-23 17:05, Azure SQL 포함 재실측 2026-10-24 22:21): Azure SQL `databases`는 `prod`·`dev`이고, 일시중지된 `dev`는 `remaining_pct`가 `null`이다. `stale`은 그 DB 조회가 실패해 이전 값을 다시 쓸 때만 붙는다(`azsql_meter/server.py:73~80`). 시간이 지나도 붙지 않는다. 값이 언제 것인지는 DB별 `as_of`(지표 시각)로 본다. 지표는 DB가 깨어 있을 때만 기록되므로 `as_of`가 수십 시간 전일 수 있다(M0 실측: `polled_at` 10-24 13:21, `as_of` 10-23 18:00). Claude `limits`는 `5h`·`7d`·`7d:fable`이고 시각은 epoch 초다. Codex `limits`는 `primary` 하나뿐이고 `window_minutes`가 10080(주간)이다. 5시간 창은 오지 않는다. Kimi 창은 `limit5h`·`monthCode`·`monthTotal`이고 `limit7d`는 없다. Kimi `reset_at`은 ISO 문자열(`Z`), `series`·`window5h`의 시각은 밀리초, `used_ratio`는 0~1이다
 - Kimi `/api/data`의 `generated_at`은 응답을 만든 시각이다. 데이터가 살아 있는지는 `quota.windows.*.series`의 마지막 시각으로 본다(설계자 판단)
 - `azsql-meter`는 `/api/state` 요청을 받을 때마다 `seen.state`에 시각을 적는다. 화면이 붙어 있는지 보는 진단용 값이다. 허브가 주기적으로 읽으면 이 값이 늘 최신이 된다. 영향은 진단 표시에 그친다
 - 포트 8765는 `usage_monitor_kimi` 기본값이고, `GhcpMeter` README가 EduProvision 대시보드 포트로도 적어 두었다. 둘을 동시에 띄우면 충돌한다. 허브는 출처별 주소를 설정으로 받는다
@@ -94,7 +95,8 @@
 
 출처가 내는 한도 창은 10개를 넘을 수 있다(Claude 모델별 주간, Codex 슬롯별, Kimi 4개, Azure SQL DB별). 오른쪽 열에는 7줄이 들어간다. 표시할 창은 설정 파일의 목록으로 정한다. 기본 목록은 다음 7줄이다.
 
-- Claude 5시간 · Claude 주간 · Codex 주 창(primary) · Codex 보조 창(secondary) · Kimi `limit5h` · Kimi `limit7d` · Azure SQL 운영 DB(`cert-study-prod`)
+- Claude 5시간 · Claude 주간 · Codex `primary`(실측 시 주간) · Codex `secondary`(실측 시 없음) · Kimi `limit5h` · Kimi `monthTotal`(월 전체) · Azure SQL 운영 DB(`cert-study-prod`)
+- 출처가 내지 않는 키는 목록에서 빠진다. M0 실측 뒤 Kimi `limit7d`를 `monthTotal`로 바꿨다(2026-10-23)
 
 ### 배치
 
