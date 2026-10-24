@@ -13,6 +13,24 @@ RATE_MINUTES = 5
 NOTIFY_MIN_INTERVAL = 1.0
 
 
+SOURCE_NAMES = {"claude": "Claude", "codex": "Codex", "kimi": "Kimi", "azsql": "Azure SQL"}
+
+
+def _limit_rows(keys: list[str], limits_by_key: dict, sources: dict) -> list[dict]:
+    """설정 순서대로 한도 줄을 만든다. 값을 한 번도 받지 못한 채 끊긴 출처는 자리표시 줄로 남겨 끊긴 것이 보이게 한다."""
+    rows = []
+    for key in keys:
+        if key in limits_by_key:
+            rows.append(limits_by_key[key])
+            continue
+        source, _, window = key.partition(":")
+        status = sources.get(source)
+        if status and status["state"] == "down" and status["observed_at"] is None:
+            rows.append({"key": key, "label": f"{SOURCE_NAMES.get(source, source)} · {window}", "used_pct": None,
+                         "resets_at": None, "observed_at": None, "source_state": "down", "reset_passed": False})
+    return rows
+
+
 def build_state(runners: dict, buffers: dict, config: Config, now: float, started_at: float) -> dict:
     disabled = {s.name for s in config.sources if not s.enabled}
     active = {name: r for name, r in runners.items() if name not in disabled}
@@ -51,7 +69,7 @@ def build_state(runners: dict, buffers: dict, config: Config, now: float, starte
         "started_at": started_at,
         "layout": {"default": config.layout_default, "rotate_seconds": config.rotate_seconds},
         "sources": sources,
-        "limits": [limits_by_key[k] for k in config.limits if k in limits_by_key],
+        "limits": _limit_rows(config.limits, limits_by_key, sources),
         "minutes": {"start_ts": start_ts, "bin_seconds": 60, "series": series},
         "rate_now": rate_now,
         "today": {"by_source": today_by_source,

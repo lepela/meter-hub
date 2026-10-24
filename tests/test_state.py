@@ -89,6 +89,19 @@ class BuildStateTest(unittest.TestCase):
         self.assertEqual(s["limits"][0]["source_state"], "down")
         self.assertEqual(s["sources"]["claude"]["state"], "down")
 
+    def test_down_source_without_reading_keeps_placeholder_rows(self):
+        runners = {"claude": FakeRunner(Reading("claude", limits=[lim("claude:5h")])),
+                   "kimi": FakeRunner(None, state="down")}
+        s = self.build(runners, cfg=config(["claude:5h", "kimi:limit5h", "kimi:monthTotal"]))
+        rows = [(l["key"], l["label"], l["used_pct"], l["source_state"]) for l in s["limits"]]
+        self.assertEqual(rows, [("claude:5h", "claude:5h", 10.0, "ok"),
+                                ("kimi:limit5h", "Kimi · limit5h", None, "down"),
+                                ("kimi:monthTotal", "Kimi · monthTotal", None, "down")])
+
+    def test_idle_source_without_reading_has_no_placeholder(self):
+        s = self.build({"kimi": FakeRunner(None, state="idle")}, cfg=config(["kimi:limit5h"]))
+        self.assertEqual(s["limits"], [])
+
     def test_kimi_requests_and_started_at(self):
         runners = {"kimi": FakeRunner(Reading("kimi", request_bins=Bins(1000, 600, [3, 0])))}
         s = self.build(runners)
