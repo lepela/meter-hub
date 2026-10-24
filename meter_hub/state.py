@@ -69,6 +69,7 @@ class Hub:
         self.buffers = {name: MinuteBuffer() for name in STACKED}
         self._subscribers: list[queue.Queue] = []
         self._lock = threading.Lock()
+        self._merge_lock = threading.Lock()
         self._last_sent = float("-inf")
 
     def state(self) -> dict:
@@ -86,12 +87,17 @@ class Hub:
                 self._subscribers.remove(q)
 
     def notify(self) -> None:
-        """러너 값이 바뀌었다. 버퍼에는 늘 병합하고, 구독자 알림은 1초에 한 번까지만 보낸다(넘친 알림은 버린다)."""
-        for name in STACKED:
-            runner = self.runners.get(name)
-            reading = runner.reading if runner else None
-            if reading is not None and reading.minute_tokens is not None:
-                self.buffers[name].merge(reading.minute_tokens)
+        """러너 값이 바뀌었다. 버퍼에는 늘 병합하고, 구독자 알림은 1초에 한 번까지만 보낸다(넘친 알림은 버린다).
+
+        Reading 읽기와 병합을 한 잠금 안에서 한다. 잠금 밖에서 읽으면 먼저 읽은 옛 값이 나중에 병합돼
+        최신 분 값을 덮는다. 러너는 reading을 바꾼 뒤 notify를 부르므로, 잠금을 늦게 잡은 쪽이 늘 최신 값을 읽는다.
+        """
+        with self._merge_lock:
+            for name in STACKED:
+                runner = self.runners.get(name)
+                reading = runner.reading if runner else None
+                if reading is not None and reading.minute_tokens is not None:
+                    self.buffers[name].merge(reading.minute_tokens)
         with self._lock:
             now = self._clock()
             if now - self._last_sent < NOTIFY_MIN_INTERVAL:

@@ -1,3 +1,5 @@
+import threading
+import time
 import unittest
 
 from meter_hub.config import load_config
@@ -118,6 +120,42 @@ class HubTest(unittest.TestCase):
         hub = Hub(config(), {"claude": FakeRunner(reading)}, clock=clock)
         hub.notify()
         self.assertEqual(hub.state()["minutes"]["series"]["claude"][-2:], [7, 8])
+
+    def test_concurrent_notify_does_not_overwrite_newer_minutes(self):
+        """알림 A가 옛 Reading을 읽고 멈춘 사이 알림 B가 새 값을 병합해도, 마지막에 남는 값은 새 값이어야 한다."""
+        old = Reading("claude", minute_tokens=Bins(NOW, 60, [1]))
+        new = Reading("claude", minute_tokens=Bins(NOW, 60, [2]))
+        paused, go = threading.Event(), threading.Event()
+
+        class SlowRunner(FakeRunner):
+            first = True
+
+            @property
+            def reading(self):
+                value = self._value
+                if SlowRunner.first:
+                    SlowRunner.first = False
+                    paused.set()
+                    go.wait(5)
+                return value
+
+            @reading.setter
+            def reading(self, value):
+                self._value = value
+
+        runner = SlowRunner(old)
+        hub = Hub(config(), {"claude": runner}, clock=FakeClock(NOW))
+        a = threading.Thread(target=hub.notify)
+        a.start()
+        paused.wait(5)
+        runner.reading = new
+        b = threading.Thread(target=hub.notify)
+        b.start()
+        time.sleep(0.2)
+        go.set()
+        a.join(5)
+        b.join(5)
+        self.assertEqual(hub.state()["minutes"]["series"]["claude"][-1], 2)
 
     def test_unsubscribe_stops_delivery(self):
         clock = FakeClock(NOW)
