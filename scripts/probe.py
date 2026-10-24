@@ -1,6 +1,7 @@
 """계측기 출구를 한 번씩 읽어 허브가 쓰는 키만 남긴 시험용 고정 데이터를 만든다.
 
 화이트리스트로 거르므로 세션 경로·계정·리소스 ID 같은 값은 파일에 남지 않는다.
+남긴 키 중 'error'의 문자열은 고정 문자열로 바꾼다.
 """
 import json
 import sys
@@ -51,6 +52,19 @@ def prune(value, keep):
     return {k: prune(value[k], sub) for k, sub in keep.items() if k in value}
 
 
+ERROR_PLACEHOLDER = "probe: 오류 문자열 지움"
+
+
+def sanitize(value):
+    """'error' 키의 문자열을 고정 문자열로 바꾼다. 계측기 오류 문구에는 리소스 이름·경로가 섞일 수 있다."""
+    if isinstance(value, list):
+        return [sanitize(item) for item in value]
+    if not isinstance(value, dict):
+        return value
+    return {k: (ERROR_PLACEHOLDER if k == "error" and isinstance(v, str) else sanitize(v))
+            for k, v in value.items()}
+
+
 def fetch(url):
     with urllib.request.urlopen(url, timeout=TIMEOUT) as resp:
         return json.loads(resp.read().decode("utf-8"))
@@ -65,7 +79,7 @@ def main():
             print(f"{name}: 건너뜀 ({exc})")
             continue
         path = OUT_DIR / f"{name}.json"
-        path.write_text(json.dumps(prune(payload, KEEP[name]), ensure_ascii=False, indent=2), encoding="utf-8")
+        path.write_text(json.dumps(sanitize(prune(payload, KEEP[name])), ensure_ascii=False, indent=2), encoding="utf-8")
         print(f"{name}: {path.name}")
     (OUT_DIR / "_meta.json").write_text(json.dumps({"captured_at": int(time.time())}), encoding="utf-8")
     return 0
