@@ -3,8 +3,27 @@
 <head>
 <meta charset="utf-8">
 <title>meter-hub</title>
+<link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
-<div id="app">meter-hub</div>
+<main id="app" class="layout-a">
+  <section class="kpis" id="kpis"></section>
+  <section class="panel flow">
+    <header class="panel-head">
+      <span class="title">분당 토큰 · 최근 60분 · 캐시 제외</span>
+      <span class="legend" id="legend"></span>
+    </header>
+    <svg class="area" id="area"></svg>
+    <div class="strip-head"><span class="title">Kimi 요청 수 · 10분 · 최근 5시간</span><span class="tag" id="kimi-tag"></span></div>
+    <svg class="strip" id="strip"></svg>
+  </section>
+  <section class="panel limits">
+    <header class="panel-head"><span class="title">한도</span><span class="title">리셋까지</span></header>
+    <div id="limits"></div>
+  </section>
+</main>
+<div id="offline" class="offline" hidden>허브 연결 끊김 · 다시 연결하는 중</div>
+<script src="/static/render.js"></script>
+<script src="/static/app.js"></script>
 </body>
 </html>

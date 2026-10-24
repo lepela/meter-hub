@@ -83,11 +83,45 @@ class BuildStateTest(unittest.TestCase):
         t = self.build(runners)["today"]
         self.assertEqual((t["tokens"], t["requests"], sorted(t["by_source"])), (3, 1, ["claude"]))
 
+    def test_today_lists_missing_and_stale_sources(self):
+        midnight = local_midnight(NOW)
+        runners = {"claude": FakeRunner(Reading("claude", today=Today(1, 1, 0, 0, 1), today_since=midnight)),
+                   "codex": FakeRunner(Reading("codex", today=Today(2, 2, 0, 0, 1), today_since=midnight),
+                                       state="down"),
+                   "kimi": FakeRunner(None, state="down"),
+                   "azsql": FakeRunner(Reading("azsql"))}
+        t = self.build(runners)["today"]
+        self.assertEqual((t["missing"], t["stale"]), (["kimi"], ["codex"]))
+
+    def test_disabled_source_is_not_missing(self):
+        cfg = config()
+        next(x for x in cfg.sources if x.name == "kimi").enabled = False
+        runners = {"claude": FakeRunner(Reading("claude", today=Today(1, 1, 0, 0, 1))),
+                   "kimi": FakeRunner(None, state="down")}
+        self.assertEqual(self.build(runners, cfg=cfg)["today"]["missing"], [])
+
+    def test_rate_down_lists_down_stacked_sources(self):
+        runners = {"claude": FakeRunner(Reading("claude"), state="down"), "codex": FakeRunner(Reading("codex"))}
+        self.assertEqual(self.build(runners)["rate_down"], ["claude"])
+
     def test_down_source_keeps_last_values(self):
         runners = {"claude": FakeRunner(Reading("claude", limits=[lim("claude:5h")]), state="down")}
         s = self.build(runners)
         self.assertEqual(s["limits"][0]["source_state"], "down")
         self.assertEqual(s["sources"]["claude"]["state"], "down")
+
+    def test_down_source_without_reading_keeps_placeholder_rows(self):
+        runners = {"claude": FakeRunner(Reading("claude", limits=[lim("claude:5h")])),
+                   "kimi": FakeRunner(None, state="down")}
+        s = self.build(runners, cfg=config(["claude:5h", "kimi:limit5h", "kimi:monthTotal"]))
+        rows = [(l["key"], l["label"], l["used_pct"], l["source_state"]) for l in s["limits"]]
+        self.assertEqual(rows, [("claude:5h", "claude:5h", 10.0, "ok"),
+                                ("kimi:limit5h", "Kimi · limit5h", None, "down"),
+                                ("kimi:monthTotal", "Kimi · monthTotal", None, "down")])
+
+    def test_idle_source_without_reading_has_no_placeholder(self):
+        s = self.build({"kimi": FakeRunner(None, state="idle")}, cfg=config(["kimi:limit5h"]))
+        self.assertEqual(s["limits"], [])
 
     def test_kimi_requests_and_started_at(self):
         runners = {"kimi": FakeRunner(Reading("kimi", request_bins=Bins(1000, 600, [3, 0])))}

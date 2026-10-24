@@ -9,8 +9,27 @@ from .history import MinuteBuffer
 from .model import local_midnight
 
 STACKED = ("claude", "codex")      # 분당 토큰 차트에 쌓는 출처
+TODAY_SOURCES = ("claude", "codex", "kimi")   # 오늘 합계를 내는 출처
 RATE_MINUTES = 5
 NOTIFY_MIN_INTERVAL = 1.0
+
+
+SOURCE_NAMES = {"claude": "Claude", "codex": "Codex", "kimi": "Kimi", "azsql": "Azure SQL"}
+
+
+def _limit_rows(keys: list[str], limits_by_key: dict, sources: dict) -> list[dict]:
+    """설정 순서대로 한도 줄을 만든다. 값을 한 번도 받지 못한 채 끊긴 출처는 자리표시 줄로 남겨 끊긴 것이 보이게 한다."""
+    rows = []
+    for key in keys:
+        if key in limits_by_key:
+            rows.append(limits_by_key[key])
+            continue
+        source, _, window = key.partition(":")
+        status = sources.get(source)
+        if status and status["state"] == "down" and status["observed_at"] is None:
+            rows.append({"key": key, "label": f"{SOURCE_NAMES.get(source, source)} · {window}", "used_pct": None,
+                         "resets_at": None, "observed_at": None, "source_state": "down", "reset_passed": False})
+    return rows
 
 
 def build_state(runners: dict, buffers: dict, config: Config, now: float, started_at: float) -> dict:
@@ -38,6 +57,12 @@ def build_state(runners: dict, buffers: dict, config: Config, now: float, starte
         if name == "kimi" and reading.request_bins is not None:
             kimi_requests = asdict(reading.request_bins)
 
+    # 오늘 합계가 일부만 담았는지: 값이 없는 출처(missing), 끊기기 전 값을 쓰는 출처(stale)
+    today_sources = [n for n in TODAY_SOURCES if n in sources]
+    missing = [n for n in today_sources if n not in today_by_source]
+    stale = [n for n in today_sources if n in today_by_source and sources[n]["state"] == "down"]
+    rate_down = [n for n in STACKED if n in sources and sources[n]["state"] == "down"]
+
     series, start_ts = {}, None
     for name in STACKED:
         bins = (buffers.get(name) or MinuteBuffer()).series(int(now))
@@ -51,13 +76,14 @@ def build_state(runners: dict, buffers: dict, config: Config, now: float, starte
         "started_at": started_at,
         "layout": {"default": config.layout_default, "rotate_seconds": config.rotate_seconds},
         "sources": sources,
-        "limits": [limits_by_key[k] for k in config.limits if k in limits_by_key],
+        "limits": _limit_rows(config.limits, limits_by_key, sources),
         "minutes": {"start_ts": start_ts, "bin_seconds": 60, "series": series},
         "rate_now": rate_now,
+        "rate_down": rate_down,
         "today": {"by_source": today_by_source,
                   "tokens": sum(t["input"] + t["output"] for t in today_by_source.values()),
                   "requests": sum(t["requests"] for t in today_by_source.values()),
-                  "cost_usd": cost},
+                  "cost_usd": cost, "missing": missing, "stale": stale},
         "kimi_requests": kimi_requests,
     }
 
