@@ -36,6 +36,30 @@ test("값이 있던 출처가 끊기면 한도 줄에 마지막 갱신 시각을
   assert.ok(box.textContent.includes(`끊김 · 마지막 ${hhmm(last)}`), box.textContent);
 });
 
+test("숫자 카드는 빠진 출처와 끊기기 전 값이 섞인 출처를 적는다", () => {
+  const box = new FakeNode("div");
+  MH.kpis(box, { rate_now: 10, rate_down: ["claude"],
+                 today: { tokens: 5, requests: 2, cost_usd: 1.5, missing: ["kimi"], stale: ["codex"] } });
+  const html = box.innerHTML;
+  assert.ok(html.includes("끊김: Claude"), "분당 토큰 카드");
+  assert.ok(html.includes("빠짐: Kimi"), "오늘 합계 카드");
+  assert.ok(html.includes("끊기기 전 값 포함: Codex"), "오늘 합계 카드");
+});
+
+test("Claude가 빠지면 API 환산 카드에 그 사실을 쓴다", () => {
+  const box = new FakeNode("div");
+  MH.kpis(box, { rate_now: 0, rate_down: [], today: { tokens: 0, requests: 0, cost_usd: null,
+                                                      missing: ["claude"], stale: [] } });
+  assert.ok(box.innerHTML.includes("Claude 값 없음"));
+});
+
+test("모든 출처가 정상이면 경고 문구가 없다", () => {
+  const box = new FakeNode("div");
+  MH.kpis(box, { rate_now: 1, rate_down: [], today: { tokens: 1, requests: 1, cost_usd: 0.1,
+                                                      missing: [], stale: [] } });
+  assert.ok(!box.innerHTML.includes("warn"));
+});
+
 test("한 번도 받지 못하고 끊긴 출처는 「끊김」만 쓴다", () => {
   const box = new FakeNode("div");
   MH.limitList(box, [{ key: "kimi:limit5h", label: "Kimi · limit5h", used_pct: null, resets_at: null,

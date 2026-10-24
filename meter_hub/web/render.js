@@ -155,17 +155,32 @@
     }
   }
 
+  // 출처 키를 표시 이름으로. 모르는 키는 버린다(innerHTML에 서버 문자열이 들어가지 않게)
+  const names = keys => (keys || []).filter(k => NAMES[k]).map(k => NAMES[k]).join(", ");
+
+  // 일부 출처가 빠졌거나 끊기기 전 값이 섞였으면 경고 문구, 아니면 기본 문구
+  function partialNote(t, base) {
+    const notes = [];
+    if ((t.missing || []).length) notes.push(`빠짐: ${names(t.missing)}`);
+    if ((t.stale || []).length) notes.push(`끊기기 전 값 포함: ${names(t.stale)}`);
+    return notes.length ? [notes.join(" · "), true] : [base, false];
+  }
+
   function kpis(container, state) {
     const t = state.today || {};
+    const rateDown = state.rate_down || [];
+    const claudeMissing = (t.missing || []).includes("claude"), claudeStale = (t.stale || []).includes("claude");
     const items = [
-      ["지금 분당 토큰", fmtTokens(state.rate_now), "5분 평균 · 캐시 제외"],
-      ["오늘 합계", fmtTokens(t.tokens), "캐시 제외"],
-      ["API 환산", t.cost_usd == null ? "—" : "$" + t.cost_usd.toFixed(2), "Claude만 · 정가 추정"],
-      ["오늘 요청 수", (t.requests ?? 0).toLocaleString("en-US"), "Claude · Codex · Kimi"],
+      ["지금 분당 토큰", fmtTokens(state.rate_now),
+       ...(rateDown.length ? [`끊김: ${names(rateDown)}`, true] : ["5분 평균 · 캐시 제외", false])],
+      ["오늘 합계", fmtTokens(t.tokens), ...partialNote(t, "캐시 제외")],
+      ["API 환산", t.cost_usd == null ? "—" : "$" + t.cost_usd.toFixed(2),
+       ...(claudeMissing ? ["Claude 값 없음", true] : claudeStale ? ["끊기기 전 값", true] : ["Claude만 · 정가 추정", false])],
+      ["오늘 요청 수", (t.requests ?? 0).toLocaleString("en-US"), ...partialNote(t, "Claude · Codex · Kimi")],
     ];
-    container.innerHTML = items.map(([title, value, sub]) =>
+    container.innerHTML = items.map(([title, value, sub, warn]) =>
       `<div class="kpi"><span class="title">${title}</span><span class="value">${value}</span>` +
-      `<span class="sub">${sub}</span></div>`).join("");
+      `<span class="sub${warn ? " warn" : ""}">${sub}</span></div>`).join("");
   }
 
   window.MH = { fmtTokens, fmtUntil, fmtAgo, fmtPct, stackedArea, requestStrip, legend, limitList, kpis };

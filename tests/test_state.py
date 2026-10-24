@@ -83,6 +83,27 @@ class BuildStateTest(unittest.TestCase):
         t = self.build(runners)["today"]
         self.assertEqual((t["tokens"], t["requests"], sorted(t["by_source"])), (3, 1, ["claude"]))
 
+    def test_today_lists_missing_and_stale_sources(self):
+        midnight = local_midnight(NOW)
+        runners = {"claude": FakeRunner(Reading("claude", today=Today(1, 1, 0, 0, 1), today_since=midnight)),
+                   "codex": FakeRunner(Reading("codex", today=Today(2, 2, 0, 0, 1), today_since=midnight),
+                                       state="down"),
+                   "kimi": FakeRunner(None, state="down"),
+                   "azsql": FakeRunner(Reading("azsql"))}
+        t = self.build(runners)["today"]
+        self.assertEqual((t["missing"], t["stale"]), (["kimi"], ["codex"]))
+
+    def test_disabled_source_is_not_missing(self):
+        cfg = config()
+        next(x for x in cfg.sources if x.name == "kimi").enabled = False
+        runners = {"claude": FakeRunner(Reading("claude", today=Today(1, 1, 0, 0, 1))),
+                   "kimi": FakeRunner(None, state="down")}
+        self.assertEqual(self.build(runners, cfg=cfg)["today"]["missing"], [])
+
+    def test_rate_down_lists_down_stacked_sources(self):
+        runners = {"claude": FakeRunner(Reading("claude"), state="down"), "codex": FakeRunner(Reading("codex"))}
+        self.assertEqual(self.build(runners)["rate_down"], ["claude"])
+
     def test_down_source_keeps_last_values(self):
         runners = {"claude": FakeRunner(Reading("claude", limits=[lim("claude:5h")]), state="down")}
         s = self.build(runners)

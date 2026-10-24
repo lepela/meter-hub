@@ -37,6 +37,7 @@ html, body {
        display: flex; flex-direction: column; justify-content: center; min-width: 0; }
 .kpi .value { font-size: 40px; font-weight: 600; line-height: 1.1; margin: 4px 0 2px; white-space: nowrap; }
 .kpi .sub { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kpi .sub.warn { color: var(--warn); }
 
 /* 흐름 */
 .legend { display: flex; gap: 18px; font-size: 14px; color: #b5bac4; }
