@@ -52,6 +52,19 @@ test("SSE가 복구된 뒤 늦게 실패한 폴링은 끊김 표시를 다시 �
   assert.equal(h.offline.at(-1), false);
 });
 
+test("응답이 5초보다 늦어도 폴링 응답을 그린다(진행 중이면 새 폴링을 시작하지 않는다)", async () => {
+  const h = harness();
+  h.es().onerror();
+  h.intervals[0]();                                   // 첫 폴링
+  h.intervals[0]();                                   // 5초 뒤 타이머. 첫 응답이 아직 없다
+  assert.equal(h.pending.length, 1);
+  h.pending[0].resolve({ now: 150 });
+  await tick();
+  assert.deepEqual(h.rendered, [150]);
+  h.intervals[0]();                                   // 응답 뒤에는 다시 폴링한다
+  assert.equal(h.pending.length, 2);
+});
+
 test("SSE가 끊긴 동안의 폴링 응답은 그린다", async () => {
   const h = harness();
   h.es().onerror();

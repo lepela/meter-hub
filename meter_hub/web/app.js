@@ -3,19 +3,24 @@
   // 연결 로직. 브라우저 객체를 deps로 받아 시험할 수 있게 한다
   function create(deps) {
     let timer = null;
-    // 세대 번호. SSE 상태가 오거나 새 폴링을 시작할 때 올린다.
-    // 응답이 도착했을 때 세대가 바뀌었으면 늦은 응답이므로 버린다(clearInterval은 진행 중인 요청을 멈추지 않는다)
-    let generation = 0;
+    // SSE 세대. SSE 상태가 올 때만 올린다. 그 전에 시작한 폴링의 응답은 늦은 것이므로 버린다
+    // (clearInterval은 진행 중인 요청을 멈추지 않는다)
+    let sseEpoch = 0;
+    // 폴링은 한 번에 하나만 둔다. 응답이 늦으면 다음 타이머는 건너뛴다(새 요청이 앞 요청을 무효화하지 않는다)
+    let inFlight = false;
 
     function poll() {
-      const mine = ++generation;
+      if (inFlight) return;
+      inFlight = true;
+      const epoch = sseEpoch;
       deps.fetchState()
-        .then(s => { if (mine === generation) { deps.setOffline(false); deps.render(s); } })
-        .catch(() => { if (mine === generation) deps.setOffline(true); });
+        .then(s => { if (epoch === sseEpoch) { deps.setOffline(false); deps.render(s); } })
+        .catch(() => { if (epoch === sseEpoch) deps.setOffline(true); })
+        .finally(() => { inFlight = false; });
     }
 
     function onState(state) {
-      generation++;
+      sseEpoch++;
       if (timer) { deps.clearInterval(timer); timer = null; }
       deps.setOffline(false);
       deps.render(state);
@@ -39,7 +44,8 @@
 
   // 주소의 ?layout= → (순환이 켜져 있으면 순환) → 설정 기본값 → a
   function pickLayout(search, def, rotateSeconds, elapsedSeconds) {
-    const m = /[?&]layout=([^&]*)/.exec(search || "");
+    // 값 없는 ?layout 도 「주소에 layout이 있다」로 본다(순환하지 않고 a)
+    const m = /[?&]layout(?:=([^&]*))?(?:&|$)/.exec(search || "");
     if (m) return LAYOUTS.includes(m[1]) ? m[1] : "a";
     if (rotateSeconds > 0) return LAYOUTS[Math.floor(elapsedSeconds / rotateSeconds) % LAYOUTS.length];
     return LAYOUTS.includes(def) ? def : "a";
