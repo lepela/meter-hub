@@ -1,0 +1,75 @@
+"""출처 어댑터가 내는 공통 형식과 보조 함수."""
+import time
+from dataclasses import asdict, dataclass, field
+from datetime import datetime
+
+
+@dataclass
+class Limit:
+    key: str                  # "claude:5h", "codex:primary", "kimi:limit5h", "azsql:prod"
+    label: str
+    used_pct: float | None    # 0~100
+    resets_at: float | None   # epoch 초
+    observed_at: float | None
+
+    def reset_passed(self, now: float) -> bool:
+        return self.resets_at is not None and self.resets_at < now
+
+
+@dataclass
+class Today:
+    input: int
+    output: int
+    cache_read: int
+    cache_write: int
+    requests: int
+
+
+@dataclass
+class Bins:
+    start_ts: int
+    bin_seconds: int
+    values: list[int]
+
+
+@dataclass
+class Reading:
+    source: str
+    observed_at: float | None = None          # 데이터 자체의 최신 시각
+    limits: list[Limit] = field(default_factory=list)
+    minute_tokens: Bins | None = None         # 1분 구간, 캐시 제외 입력+출력
+    today: Today | None = None
+    cost_today_usd: float | None = None
+    request_bins: Bins | None = None          # 10분 구간 요청 수
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+def to_epoch(value) -> float | None:
+    """epoch 초·밀리초 숫자나 ISO 8601 문자열을 epoch 초로 바꾼다. 못 바꾸면 None."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        return value / 1000 if value >= 1e12 else float(value)
+    if isinstance(value, str):
+        text = value.strip()
+        if text.endswith("Z"):
+            text = text[:-1] + "+00:00"
+        try:
+            return datetime.fromisoformat(text).timestamp()
+        except ValueError:
+            return None
+    return None
+
+
+def safe_int(value) -> int:
+    """None·음수·숫자가 아닌 값은 0으로 본다."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return 0
+    return max(0, int(value))
+
+
+def local_midnight(now: float) -> float:
+    lt = time.localtime(now)
+    return time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday, 0, 0, 0, 0, 0, -1))
