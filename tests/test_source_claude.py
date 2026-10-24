@@ -35,6 +35,10 @@ class ClaudeParseTest(unittest.TestCase):
         self.assertEqual(r.today, Today(1, 2, 3, 4, 3))
         self.assertEqual(r.cost_today_usd, 2.5)
 
+    def test_today_since_comes_from_source(self):
+        r = claude.parse(FIXTURE, now=FIXTURE["now"])
+        self.assertEqual(r.today_since, FIXTURE["today"]["since_ts"])
+
     def test_observed_at_is_latest_limit_observation(self):
         r = claude.parse(FIXTURE, now=FIXTURE["now"])
         self.assertEqual(r.observed_at, max(v["last_obs_ts"] for v in FIXTURE["limits"].values()))

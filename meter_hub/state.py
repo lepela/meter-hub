@@ -6,6 +6,7 @@ from dataclasses import asdict
 
 from .config import Config
 from .history import MinuteBuffer
+from .model import local_midnight
 
 STACKED = ("claude", "codex")      # 분당 토큰 차트에 쌓는 출처
 RATE_MINUTES = 5
@@ -18,6 +19,7 @@ def build_state(runners: dict, buffers: dict, config: Config, now: float, starte
 
     sources, limits_by_key, today_by_source = {}, {}, {}
     cost = kimi_requests = None
+    midnight = local_midnight(now)
     for name, runner in active.items():
         status, reading = runner.status(), runner.reading
         sources[name] = {"state": status.state, "failures": status.failures,
@@ -28,7 +30,8 @@ def build_state(runners: dict, buffers: dict, config: Config, now: float, starte
         for limit in reading.limits:
             limits_by_key[limit.key] = {**asdict(limit), "source_state": status.state,
                                         "reset_passed": limit.reset_passed(now)}
-        if reading.today is not None:
+        # 출처가 끊긴 채 자정을 넘기면 마지막 값은 어제 합계다. 오늘 합계에서 뺀다
+        if reading.today is not None and (reading.today_since is None or reading.today_since >= midnight):
             today_by_source[name] = asdict(reading.today)
         if name == "claude":
             cost = reading.cost_today_usd

@@ -3,7 +3,7 @@ import time
 import unittest
 from pathlib import Path
 
-from meter_hub.model import Bins, Today
+from meter_hub.model import Bins, Today, local_midnight
 from meter_hub.sources import kimi
 
 NOW = time.mktime((2026, 10, 23, 15, 0, 0, 0, 0, -1))
@@ -29,6 +29,9 @@ class KimiParseTest(unittest.TestCase):
                        {"date": today, "count": 2, "input_other": 10, "output": 3, "cache_read": 50,
                         "cache_creation": 4}]}
         self.assertEqual(kimi.parse(p, now=NOW).today, Today(10, 3, 50, 4, 2))
+
+    def test_today_since_is_local_midnight(self):
+        self.assertEqual(kimi.parse({"daily": []}, now=NOW).today_since, local_midnight(NOW))
 
     def test_no_today_row_gives_zero_today(self):
         self.assertEqual(kimi.parse({"daily": []}, now=NOW).today, Today(0, 0, 0, 0, 0))

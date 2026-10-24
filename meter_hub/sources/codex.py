@@ -50,4 +50,5 @@ def parse(payload: dict, now: float) -> Reading:
 
     account = payload.get("account") or {}
     observed = to_epoch(account.get("observed_at")) or to_epoch(payload.get("updated_at"))
-    return Reading("codex", observed, limits, minute_tokens, today)
+    return Reading("codex", observed, limits, minute_tokens, today,
+                   today_since=local_midnight(now) if today is not None else None)

@@ -26,11 +26,13 @@ def parse(payload: dict, now: float) -> Reading:
         values = [safe_int(i) + safe_int(o) for i, o in zip(series.get("input") or [], series.get("output") or [])]
         minute_tokens = Bins(int(burn["start_ts"]), 60, values)
 
-    today = cost = None
+    today = cost = since = None
     t = payload.get("today")
     if t:
         today = Today(safe_int(t.get("input")), safe_int(t.get("output")), safe_int(t.get("cache_read")),
                       safe_int(t.get("cache_creation")), safe_int(t.get("requests")))
         cost = safe_int(t.get("cost_micros_est")) / 1_000_000
+        since = to_epoch(t.get("since_ts"))
 
-    return Reading("claude", max(observed) if observed else None, limits, minute_tokens, today, cost)
+    return Reading("claude", max(observed) if observed else None, limits, minute_tokens, today, cost,
+                   today_since=since)

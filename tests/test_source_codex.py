@@ -37,6 +37,11 @@ class CodexParseTest(unittest.TestCase):
         self.assertEqual(codex.parse(p, now=NOW).today,
                          Today(input=26, output=3, cache_read=4, cache_write=3, requests=3))
 
+    def test_today_since_is_local_midnight(self):
+        p = {"timeseries_by_period": {"24h": {"start_ts": int(NOW) - 900, "bucket_seconds": 900,
+                                              "series": {"output_tokens": [1]}, "response_counts": [1]}}}
+        self.assertEqual(codex.parse(p, now=NOW).today_since, local_midnight(NOW))
+
     def test_observed_at_prefers_account_observed_at(self):
         r = codex.parse(FIXTURE, now=FIXTURE["updated_at"])
         self.assertEqual(r.observed_at, to_epoch(FIXTURE["account"]["observed_at"]))

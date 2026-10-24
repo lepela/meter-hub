@@ -41,6 +41,7 @@ class Reading:
     today: Today | None = None
     cost_today_usd: float | None = None
     request_bins: Bins | None = None          # 10분 구간 요청 수
+    today_since: float | None = None          # today 합계가 시작하는 그날 0시(epoch 초)
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -72,4 +73,7 @@ def safe_int(value) -> int:
 
 def local_midnight(now: float) -> float:
     lt = time.localtime(now)
-    return time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday, 0, 0, 0, 0, 0, -1))
+    try:
+        return time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday, 0, 0, 0, 0, 0, -1))
+    except (OverflowError, OSError):     # Windows mktime은 1970-01-01 이전(음수 epoch)을 처리하지 못한다
+        return now - (lt.tm_hour * 3600 + lt.tm_min * 60 + lt.tm_sec)

@@ -19,6 +19,9 @@ class ModelTest(unittest.TestCase):
         now = time.mktime((2026, 10, 23, 15, 0, 0, 0, 0, -1))
         self.assertEqual(local_midnight(now), time.mktime((2026, 10, 23, 0, 0, 0, 0, 0, -1)))
 
+    def test_local_midnight_near_epoch_does_not_raise(self):
+        self.assertLessEqual(local_midnight(0), 0)
+
     def test_limit_reset_passed(self):
         self.assertTrue(Limit("claude:5h", "Claude 5시간", 40.0, 100.0, 90.0).reset_passed(101.0))
         self.assertFalse(Limit("claude:5h", "Claude 5시간", 40.0, None, 90.0).reset_passed(101.0))

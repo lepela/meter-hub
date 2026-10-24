@@ -2,7 +2,7 @@ import unittest
 
 from meter_hub.config import load_config
 from meter_hub.history import MinuteBuffer
-from meter_hub.model import Bins, Limit, Reading, Today
+from meter_hub.model import Bins, Limit, Reading, Today, local_midnight
 from meter_hub.runner import SourceStatus
 from meter_hub.state import Hub, build_state
 
@@ -72,6 +72,14 @@ class BuildStateTest(unittest.TestCase):
         t = self.build(runners)["today"]
         self.assertEqual((t["tokens"], t["requests"], t["cost_usd"]), (33, 7, 1.5))
         self.assertEqual(t["by_source"]["kimi"]["cache_read"], 500)
+
+    def test_yesterdays_today_is_not_counted_after_midnight(self):
+        midnight = local_midnight(NOW)
+        runners = {"kimi": FakeRunner(Reading("kimi", today=Today(100, 20, 0, 0, 3), today_since=midnight - 86400),
+                                      state="down"),
+                   "claude": FakeRunner(Reading("claude", today=Today(1, 2, 0, 0, 1), today_since=midnight))}
+        t = self.build(runners)["today"]
+        self.assertEqual((t["tokens"], t["requests"], sorted(t["by_source"])), (3, 1, ["claude"]))
 
     def test_down_source_keeps_last_values(self):
         runners = {"claude": FakeRunner(Reading("claude", limits=[lim("claude:5h")]), state="down")}

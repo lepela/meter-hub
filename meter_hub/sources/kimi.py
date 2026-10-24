@@ -4,7 +4,7 @@
 """
 import time
 
-from ..model import Bins, Limit, Reading, Today, safe_int, to_epoch
+from ..model import Bins, Limit, Reading, Today, local_midnight, safe_int, to_epoch
 
 WINDOW_LABELS = {"limit5h": "Kimi 5시간", "limit7d": "Kimi 7일",
                  "monthTotal": "Kimi 월 전체", "monthCode": "Kimi 월 코드"}
@@ -38,4 +38,5 @@ def parse(payload: dict, now: float) -> Reading:
                           safe_int(row.get("count")))
 
     seen = [t for t in observed if t is not None]
-    return Reading("kimi", max(seen) if seen else None, limits, None, today, None, request_bins)
+    return Reading("kimi", max(seen) if seen else None, limits, None, today, None, request_bins,
+                   today_since=local_midnight(now))
