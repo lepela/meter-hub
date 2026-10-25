@@ -20,7 +20,8 @@
 **비목표 (첫 판에서 하지 않는 것)**
 - Copilot 크레딧. 지금 읽을 수 있는 실시간 출구가 없다(§4)
 - 작업 폴더별 분해. 출구에 작업 폴더 정보를 내는 계측기가 없다(§4)
-- 바탕화면 위젯·배경화면 판. 바 모니터가 먼저다(사용자 결정)
+- 바탕화면 위젯 판
+- (2026-10-25 변경) 배경화면판은 비목표에서 뺐다. 바 모니터가 연결되지 않아 배경화면판을 먼저 만든다(사용자 결정). §10
 - 화면에서 기간 바꾸기·세부로 들어가기. 바 모니터는 손대지 않고 보는 화면이다
 - 여러 PC의 값 모으기
 
@@ -45,6 +46,7 @@
 | Claude (`usage-monitor`) | `GET 127.0.0.1:4318/api/snapshot`, SSE `GET /stream`(`event: snapshot`) | 없음 | 요청 단위 | `limits`(창별 %·리셋), `burn`(최근 60분, 1분 단위, 토큰 종류별), `today`(토큰 종류별 합계·`cost_micros_est`·요청 수), `sessions`, `health`, `now` | 모델별 집계, 작업 폴더 |
 | Codex (`usage_monitor_codex`) | `GET 127.0.0.1:8766/api/snapshot`, SSE `GET /api/events`(연결 8개 제한) | 없음, Host 검사 없음 | 토큰 5초, 한도 300초 | `limits[]`(`used_percent`·`resets_at`·`window_minutes`·`slot`), `timeseries_by_period.1h`(60초 단위)·`24h`(15분 단위), `updated_at` | 모델별 집계, 작업 폴더, 세션별 마지막 활동 시각. `tokens`는 저장된 전체 기간의 합계라 오늘 값이 아니다 |
 | Kimi (`usage_monitor_kimi`) | `GET 127.0.0.1:8765/api/data` | 없음. Host가 `127.0.0.1:8765`·`localhost:8765`가 아니면 403 | 요청마다 DB에서 다시 계산. 쿼터 조회 60초 | `quota.windows`(`limit5h`·`limit7d`·`monthTotal`·`monthCode`, 각 `reset_at`·`series`), `window5h`(10분 단위 요청 수), `hourly`(요청 수), `daily`(토큰), `by_model`, `generated_at` | 분·시간 단위 토큰, 작업 폴더(해시만 있음) |
+| GHCP (`usage_monitor_ghcp`, 2026-10-25 추가) | `GET 127.0.0.1:8767/api/snapshot`, SSE `GET /api/events` — 계약 `docs/contracts/ghcp-outlet.md`(`ghcp-outlet/1`) | 없음 | 계측기가 정한다 | `quota`(무제한·남은 %·리셋), `minutes`(60분·1분, 캐시 제외 입력·출력·캐시 2종·요청), `today`, `observed_at` | 2026-10-25 기준 계측기가 아직 없다(실측 보고서만). 그때까지 허브에서는 「끊김」. 좌석이 무제한이라 한도 줄은 「무제한」 |
 | Azure SQL (`azsql-meter`) | `GET 127.0.0.1:4328/api/state` | 없음 | 매시 5분 | `databases[]`의 `remaining_pct`·`reset_at`·`stale`, `polled_at` | 토큰. 단위가 vCore초이고 값은 **남은** %다 |
 | Copilot (`GhcpMeter`) | 없음 | — | — | — | 코드가 없다(제안 단계). `CopilotUsage`는 CSV만 있고 마지막 갱신 2026-08-26 |
 
@@ -142,7 +144,8 @@
 | **M1** | 수집과 공통 형식. 허브 서버가 네 출처를 읽어 하나의 상태로 합치고 `GET /api/state`와 SSE `GET /stream`으로 낸다. 신선도 판정 포함 | 고정 데이터로 도는 단위 시험. 실제 계측기를 켠 상태에서 `/api/state`에 네 출처가 모두 보임. 계측기 하나를 끄면 그 출처가 「끊김」으로 바뀜 | 공통 형식에 빠진 값이 있는지 |
 | **M2** | A안 화면. 1920×480 고정 페이지 | 실제 데이터로 A안이 그려짐. 계측기 하나를 끈 상태의 표시 확인. 캡처 1장 | 정형 디자인의 색·글자 크기·밀도 |
 | **M3** | B·C안과 배치 고르기. `?layout=`, 설정 기본값, 자동 순환 | 세 배치가 같은 상태로 그려짐. 180분 버퍼가 차는 것 확인. 캡처 3장 | 기본 배치를 무엇으로 할지, 순환을 켤지 |
-| **M4** | 바 모니터 띄우기와 자동 실행. 키오스크 실행 명령, 로그인 시 자동 실행, 종료 명령 | 재부팅 후 바 모니터에 허브가 뜸. 1920×480 디스플레이가 없을 때 오류 문구가 나옴 | `usage-monitor` 키오스크의 자동 실행을 끌지(사용자가 정한다) |
+| **M4W** | 배경화면판(§10). `/wall` 페이지, Wallpaper Engine 껍데기, 서버 자동 실행, 껍데기 설치 명령, README | 재로그인 후 서버가 뜨고, 노트북 화면(Monitor0)에 허브 배경화면이 아래 가운데 90%로 보임. 서버가 꺼져 있으면 껍데기가 「대기 중」을 보이다가 서버가 뜨면 이동함 | 배경화면 크기·위치 기본값, `azsql-meter` 자동 실행을 되살릴지(사용자가 정한다) |
+| **M5** | 바 모니터 띄우기(뒤로 미룸, 2026-10-25). 키오스크 실행 명령, 종료 명령. 자동 실행은 M4W의 것을 쓴다 | 재부팅 후 바 모니터에 허브가 뜸. 1920×480 디스플레이가 없을 때 오류 문구가 나옴 | `usage-monitor` 키오스크의 자동 실행을 끌지(사용자가 정한다) |
 
 ## 8. 후속 (첫 판 뒤)
 
@@ -150,7 +153,7 @@
 - Kimi 분 단위 토큰. `usage_monitor_kimi`에 출구 추가를 요청한다
 - 모델별 분해. Claude·Codex 출구에 모델별 집계가 없다
 - Copilot 크레딧. `GhcpMeter`가 생기면 `/metrics`(예정 포트 8770)를 읽는다
-- 바탕화면 위젯·배경화면 판
+- 바탕화면 위젯 판
 
 ## 9. 빌더에게 맡기는 것
 
@@ -158,3 +161,32 @@
 - 공통 상태 형식의 세부 필드 이름
 - 신선도 기준값의 정확한 숫자
 - 시험 방법과 폴더 구조
+
+## 10. 배경화면판 (2026-10-25 추가)
+
+바 모니터가 연결되지 않아 노트북 화면의 배경화면으로 먼저 띄운다(사용자 결정). 목업: 브레인스토밍 배치 2안(모서리 상자).
+
+### 정한 것 (사용자 결정)
+
+- 노트북 화면(Wallpaper Engine `Monitor0`, 논리 해상도 1707×1067)에 걸린 `azsql-meter` 배경화면을 허브 배경화면으로 바꾼다
+- 방식은 모서리 상자다. `azsql-meter` 배경화면처럼 Wallpaper Engine 설정에서 크기(화면 폭의 %)와 위치(9곳)를 고른다
+- 기본값은 크기 90%, 위치 아래 가운데다. 55%에서는 작은 글자가 약 6px로 줄어 읽히지 않았다(목업 실측). 90%면 약 10px다
+
+### 구성 (설계자 판단)
+
+- 허브 서버에 `GET /wall`을 더한다. 지금의 1920×480 화면(배치 A·B·C)을 그대로 그리고, 주소 인자에 따라 상자 크기로 줄여 지정한 위치에 둔다. 나머지 영역은 어두운 바탕이다. 화면 위 조작은 없다
+  - 인자: `scale`(30~100, 기본 90), `pos`(`tl`·`tc`·`tr`·`ml`·`mc`·`mr`·`bl`·`bc`·`br`, 기본 `bc`), `pad`(가장자리 여백 px, 기본 72 = 작업 표시줄 약 48 + 24. 24에서는 상자 아래가 작업 표시줄에 가렸다, 2026-10-25 사용자 지적), `layout`(`a`·`b`·`c`, 없으면 설정 기본값)
+  - 상자 폭은 화면 폭 × `scale`%이고, 높이는 폭의 1/4이다. 상자가 화면 높이를 넘으면 높이에 맞춰 줄인다
+- Wallpaper Engine 껍데기는 `wallpaper/meter-hub/`(`index.html` + `project.json`)에 둔다. `azsql-meter` 껍데기와 같은 방식이다
+  - 허브(`http://127.0.0.1:4340/api/state`)가 응답할 때까지 5초마다 확인하며 「meter-hub 대기 중」을 보이고, 응답하면 `/wall?...`로 이동한다
+  - iframe으로 불러오지 않는다(`usage-monitor`에서 Wallpaper Engine 렌더러가 죽은 적이 있다)
+  - 설정 항목: 크기(슬라이더 30~100, 기본 90), 위치(9곳, 기본 아래 가운데), 배치(A·B·C, 기본 A), 허브 주소(기본 `http://127.0.0.1:4340`)
+- 서버 자동 실행: `python -m meter_hub autostart on|off|status`. HKCU Run 값 `meter-hub`가 로그인할 때 `pythonw -m meter_hub serve`를 띄운다. 바 모니터 키오스크(M5)는 나중에 같은 Run 값을 `run`으로 바꿔 쓴다
+- 껍데기 설치: `python -m meter_hub install-wallpaper`가 `wallpaper/meter-hub/`를 Wallpaper Engine의 `projects\myprojects\meter-hub\`로 복사한다. 기본 경로는 `C:\Program Files (x86)\Steam\steamapps\common\wallpaper_engine`이고 인자로 바꿀 수 있다
+- Monitor0에 허브 배경화면을 고르는 일은 사용자가 Wallpaper Engine 화면에서 한다. 허브는 Wallpaper Engine 설정 파일(`config.json`)을 읽거나 쓰지 않는다
+
+### 전제 조건 (허브가 바꾸지 않는다)
+
+- **`azsql-meter`가 떠 있어야 Azure SQL 한도가 보인다.** 허브는 그 출구를 읽을 뿐이다. 2026-10-24 확인 시 `azsql-meter`의 로그인 자동 실행(HKCU Run `AzSqlMeter`)이 없어졌다. 되살릴지는 사용자가 정한다(`python -m azsql_meter autostart on`)
+- **`usage-monitor` 수신기가 4318에서 연결을 받아야 Claude 값이 보인다.** 2026-10-24 22:55부터 accept 실패(WinError 64)로 멈춰 있다. 수정은 별도 세션의 브랜치 `claude/bold-fermi-6ce45a`에 있고 리뷰 전이다. 반영 전에는 배경화면에서 Claude가 「끊김」으로 나온다
+- **`C:\work`의 Google Drive 동기화를 해제했다(2026-10-25 사용자).** 동기화 중에는 새 파일마다 `\work\.tmp.driveupload\`로 하드링크가 하나 더 생겨, 링크 수를 검사하는 도구(브레인스토밍 목업 서버)가 파일을 거부했다. 허브 서버는 링크 수를 검사하지 않는다. `C:\work\.tmp.driveupload`에 남은 파일(2026-10-25 기준 12,029개)은 `C:\work\CLAUDE.md` §7에 따라 `_to_delete/`로 격리할 대상이다. 이 저장소의 일이 아니다

@@ -20,9 +20,9 @@ class ConfigTest(unittest.TestCase):
     def test_defaults_when_no_file(self):
         c = load_config(None)
         self.assertEqual((c.port, c.layout_default, c.rotate_seconds), (4340, "a", 0))
-        self.assertEqual([s.name for s in c.sources], ["claude", "codex", "kimi", "azsql"])
+        self.assertEqual([s.name for s in c.sources], ["claude", "codex", "kimi", "ghcp", "azsql"])
         self.assertEqual(c.limits, ["claude:5h", "claude:7d", "codex:primary", "codex:secondary",
-                                    "kimi:limit5h", "kimi:monthTotal", "azsql:prod"])
+                                    "kimi:limit5h", "kimi:monthTotal", "ghcp:premium", "azsql:prod"])
 
     def test_default_source_addresses(self):
         s = {x.name: x for x in load_config(None).sources}
@@ -32,6 +32,8 @@ class ConfigTest(unittest.TestCase):
                          ("http://127.0.0.1:8766/api/snapshot", "http://127.0.0.1:8766/api/events"))
         self.assertEqual((s["kimi"].url, s["kimi"].sse_url, s["kimi"].poll_seconds),
                          ("http://127.0.0.1:8765/api/data", None, 60))
+        self.assertEqual((s["ghcp"].url, s["ghcp"].sse_url, s["ghcp"].idle_after),
+                         ("http://127.0.0.1:8767/api/snapshot", "http://127.0.0.1:8767/api/events", 600))
         self.assertEqual((s["azsql"].url, s["azsql"].poll_seconds, s["azsql"].idle_after),
                          ("http://127.0.0.1:4328/api/state", 300, 7200))
 

@@ -1,6 +1,7 @@
 """허브 HTTP 서버. 127.0.0.1에만 연다.
 
 GET /             화면(web/index.html)
+GET /wall         배경화면판(web/wall.html). 인자 scale·pos·pad·layout은 화면 JS가 읽는다
 GET /static/<f>   web/ 안의 파일
 GET /api/state    현재 상태 JSON
 GET /stream       SSE. 연결 즉시 상태 한 번, 이후 변경마다, 변경이 없어도 5초마다
@@ -30,6 +31,8 @@ class _Handler(BaseHTTPRequestHandler):
         path = urllib.parse.unquote(urllib.parse.urlsplit(self.path).path)
         if path in ("/", "/index.html"):
             return self._file(WEB_DIR / "index.html")
+        if path == "/wall":
+            return self._file(WEB_DIR / "wall.html")
         if path.startswith("/static/"):
             target = (WEB_DIR / path[len("/static/"):]).resolve()
             if target.parent != WEB_DIR:          # web/ 밖이나 하위 폴더는 내지 않는다

@@ -8,13 +8,13 @@ from .config import Config
 from .history import MinuteBuffer
 from .model import local_midnight
 
-STACKED = ("claude", "codex")      # 분당 토큰 차트에 쌓는 출처
-TODAY_SOURCES = ("claude", "codex", "kimi")   # 오늘 합계를 내는 출처
+STACKED = ("claude", "codex", "ghcp")              # 분당 토큰 차트에 쌓는 출처
+TODAY_SOURCES = ("claude", "codex", "kimi", "ghcp")   # 오늘 합계를 내는 출처
 RATE_MINUTES = 5
 NOTIFY_MIN_INTERVAL = 1.0
 
 
-SOURCE_NAMES = {"claude": "Claude", "codex": "Codex", "kimi": "Kimi", "azsql": "Azure SQL"}
+SOURCE_NAMES = {"claude": "Claude", "codex": "Codex", "kimi": "Kimi", "ghcp": "GHCP", "azsql": "Azure SQL"}
 
 
 def _limit_rows(keys: list[str], limits_by_key: dict, sources: dict) -> list[dict]:
