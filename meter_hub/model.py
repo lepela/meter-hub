@@ -11,6 +11,7 @@ class Limit:
     used_pct: float | None    # 0~100
     resets_at: float | None   # epoch 초
     observed_at: float | None
+    unlimited: bool = False   # 한도가 없는 좌석(GHCP). 화면은 % 대신 「무제한」
 
     def reset_passed(self, now: float) -> bool:
         return self.resets_at is not None and self.resets_at < now
