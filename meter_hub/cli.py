@@ -1,4 +1,4 @@
-"""명령: serve [--config PATH] [--fixtures DIR] [--port N]"""
+"""명령: serve [--config PATH] [--fixtures DIR] [--port N] · autostart on|off|status · install-wallpaper [--we-dir]"""
 import argparse
 import json
 import sys
@@ -47,6 +47,36 @@ def _serve(args) -> int:
     return 0
 
 
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def _autostart(args) -> int:
+    from . import autostart
+    if args.action == "on":
+        pythonw = Path(sys.executable).with_name("pythonw.exe")
+        autostart.enable(pythonw, ROOT / "run.pyw")
+        print(f"자동 실행을 켰습니다: {autostart.run_value(pythonw, ROOT / 'run.pyw')}")
+    elif args.action == "off":
+        autostart.disable()
+        print("자동 실행을 껐습니다")
+    else:
+        print("켜짐" if autostart.is_enabled() else "꺼짐")
+    return 0
+
+
+def _install_wallpaper(args) -> int:
+    from . import install
+    we_dir = Path(args.we_dir) if args.we_dir else install.DEFAULT_WE_DIR
+    try:
+        dest = install.install_wallpaper(install.SHELL_DIR, we_dir)
+    except FileNotFoundError as exc:
+        print(exc)
+        return 1
+    print(f"복사했습니다: {dest}")
+    print("Wallpaper Engine에서 이 화면에 「meter-hub」 배경화면을 고릅니다.")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     for stream in (sys.stdout, sys.stderr):    # 파이프 출력에서도 한글이 깨지지 않게 한다
         if hasattr(stream, "reconfigure"):
@@ -57,7 +87,15 @@ def main(argv: list[str] | None = None) -> int:
     serve.add_argument("--config", help="설정 파일 (기본: ./config.toml, 없으면 기본값)")
     serve.add_argument("--fixtures", help="계측기 대신 이 폴더의 고정 데이터를 쓴다")
     serve.add_argument("--port", type=int)
+    auto = commands.add_parser("autostart", help="로그인 시 허브 서버 자동 실행(HKCU Run 값 meter-hub)")
+    auto.add_argument("action", choices=["on", "off", "status"])
+    inst = commands.add_parser("install-wallpaper", help="Wallpaper Engine 껍데기를 Wallpaper Engine 폴더로 복사한다")
+    inst.add_argument("--we-dir", help="Wallpaper Engine 설치 폴더")
     args = parser.parse_args(argv)
     if args.command == "serve":
         return _serve(args)
+    if args.command == "autostart":
+        return _autostart(args)
+    if args.command == "install-wallpaper":
+        return _install_wallpaper(args)
     return 1
