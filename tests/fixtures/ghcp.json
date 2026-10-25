@@ -1,6 +1,6 @@
 {
   "_note": "손으로 만든 고정 데이터(docs/contracts/ghcp-outlet.md 형식). 실측 출구가 생기면 scripts/probe.py로 바꾼다",
-  "schema": "ghcp-outlet/1",
+  "schema": "ghcp-outlet/2",
   "updated_at": 1792848100.0,
   "observed_at": 1792847900.0,
   "quota": {
@@ -31,5 +31,17 @@
     "requests": 23,
     "premium_requests": 23.0,
     "nano_aiu": 168400000000
+  },
+  "month": {
+    "cycle_start": "2026-10-01T00:00:00Z",
+    "reset_at": "2026-11-01T00:00:00Z",
+    "nano_aiu": 412300000000,
+    "limit_credits": 1900,
+    "used_pct": 21.7,
+    "requests": 61,
+    "premium_requests": 61.0,
+    "projected_nano_aiu": 568100000000,
+    "exhaust_at": null,
+    "scope": "this-pc-cli"
   }
 }
