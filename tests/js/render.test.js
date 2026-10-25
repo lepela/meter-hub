@@ -60,6 +60,20 @@ test("모든 출처가 정상이면 경고 문구가 없다", () => {
   assert.ok(!box.innerHTML.includes("warn"));
 });
 
+test("무제한 한도는 % 대신 「무제한」을 쓴다", () => {
+  const box = new FakeNode("div");
+  MH.limitList(box, [{ key: "ghcp:premium", label: "GHCP 프리미엄", used_pct: null, resets_at: NOW + 86400,
+                      observed_at: NOW, source_state: "ok", reset_passed: false, unlimited: true }], NOW, {});
+  assert.ok(box.textContent.includes("무제한"), box.textContent);
+});
+
+test("범례에 GHCP를 그린다", () => {
+  const box = new FakeNode("div");
+  MH.legend(box, ["claude", "codex", "ghcp"], { claude: { state: "ok" }, ghcp: { state: "ok" } });
+  assert.ok(box.textContent.includes("GHCP"));
+  assert.equal(box.children.length, 2);
+});
+
 test("한 번도 받지 못하고 끊긴 출처는 「끊김」만 쓴다", () => {
   const box = new FakeNode("div");
   MH.limitList(box, [{ key: "kimi:limit5h", label: "Kimi · limit5h", used_pct: null, resets_at: null,

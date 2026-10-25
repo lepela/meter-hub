@@ -54,6 +54,17 @@ test("C안 막대: 가장 큰 출처 기준 비율, 종류별 조각, 끝 숫자
   assert.deepEqual(plain(rows[0].parts.map(p => p.share)), [10, 30, 50, 10]);
 });
 
+test("B안 칩: 무제한 한도는 「무제한」", () => {
+  const [g] = MH.groupLimits([lim("ghcp:premium", "GHCP 프리미엄", null, "ok", { unlimited: true })], NOW, {});
+  assert.deepEqual([g.title, g.value], ["GHCP 프리미엄", "무제한"]);
+});
+
+test("C안 막대 순서: Claude · Codex · Kimi · GHCP", () => {
+  const t = { input: 1, output: 1, cache_read: 0, cache_write: 0, requests: 1 };
+  const rows = MH.typeBars({ ghcp: t, kimi: t, claude: t });
+  assert.deepEqual(plain(rows.map(r => r.source)), ["claude", "kimi", "ghcp"]);
+});
+
 test("C안 막대: 값이 모두 0이면 폭 0", () => {
   const rows = MH.typeBars({ codex: { input: 0, output: 0, cache_read: 0, cache_write: 0, requests: 0 } });
   assert.equal(rows[0].width, 0);

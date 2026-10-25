@@ -5,7 +5,7 @@
   const TYPES = ["input", "output", "cache_read", "cache_write"];
   const TYPE_NAMES = { input: "입력", output: "출력", cache_read: "캐시 읽기", cache_write: "캐시 쓰기" };
   const TYPE_ALPHA = { input: 1, output: 0.75, cache_read: 0.55, cache_write: 0.35 };
-  const ORDER = ["claude", "codex", "kimi"];
+  const ORDER = ["claude", "codex", "kimi", "ghcp"];
   const $ = id => document.getElementById(id);
   const last = (arr, n) => (arr || []).slice(-n);
 
@@ -22,7 +22,7 @@
       let g = bySource[src];
       if (!g) { g = bySource[src] = { source: src, labels: [], values: [], down: false, note: "" }; groups.push(g); }
       g.labels.push(shortLabel(l.label, src));
-      g.values.push(l.reset_passed ? "리셋됨" : MH.fmtPct(l.used_pct));
+      g.values.push(MH.limitValue(l));
       if (l.source_state === "down") g.down = true;
       if (!g.note) g.note = MH.limitNote(l, now, sources);
     }
@@ -57,7 +57,7 @@
   }
 
   function stackedOf(state) {
-    return ["claude", "codex"].filter(k => (state.sources || {})[k]);
+    return ["claude", "codex", "ghcp"].filter(k => (state.sources || {})[k]);
   }
 
   function drawFlow(state, minutes, xLabels) {

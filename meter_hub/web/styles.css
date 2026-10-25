@@ -8,6 +8,7 @@
   --claude: #d97757;
   --codex: #19a974;
   --kimi: #5b7cfa;
+  --ghcp: #a77bf3;
   --azsql: #2bb3c0;
   --warn: #e5b454;
 }
@@ -45,6 +46,7 @@ html, body {
 .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: 0; }
 .c-claude { background: var(--claude); } .c-codex { background: var(--codex); }
 .c-kimi { background: var(--kimi); } .c-azsql { background: var(--azsql); }
+.c-ghcp { background: var(--ghcp); }
 .flow .area { flex: 1; width: 100%; min-height: 0; display: block; }
 .strip-head { display: flex; justify-content: space-between; margin: 8px 0 4px; }
 .flow .strip { width: 100%; height: 52px; display: block; }

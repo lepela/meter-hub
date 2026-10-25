@@ -1,8 +1,9 @@
 // 화면 그리기 보조. 전역 MH에 둔다. 배치 A·B·C가 함께 쓴다.
 (function () {
   const SVG = "http://www.w3.org/2000/svg";
-  const COLORS = { claude: "var(--claude)", codex: "var(--codex)", kimi: "var(--kimi)", azsql: "var(--azsql)" };
-  const NAMES = { claude: "Claude", codex: "Codex", kimi: "Kimi", azsql: "Azure SQL" };
+  const COLORS = { claude: "var(--claude)", codex: "var(--codex)", kimi: "var(--kimi)", ghcp: "var(--ghcp)",
+                   azsql: "var(--azsql)" };
+  const NAMES = { claude: "Claude", codex: "Codex", kimi: "Kimi", ghcp: "GHCP", azsql: "Azure SQL" };
 
   function fmtTokens(n) {
     if (n == null) return "—";
@@ -133,6 +134,13 @@
     return last ? `끊김 · 마지막 ${fmtClock(last)}` : "끊김";
   }
 
+  // 한도 한 줄의 값 칸: 무제한 → 「무제한」, 리셋 경과 → 「리셋됨」, 그 밖 → 쓴 %
+  function limitValue(l) {
+    if (l.unlimited) return "무제한";
+    if (l.reset_passed) return "리셋됨";
+    return fmtPct(l.used_pct);
+  }
+
   // 한도 한 줄의 신선도 문구. A안 목록과 B안 칩이 함께 쓴다
   function limitNote(l, now, sources = {}) {
     const src = l.key.split(":")[0];
@@ -154,7 +162,7 @@
       const width = l.reset_passed || l.used_pct == null ? 0 : Math.min(100, Math.max(0, l.used_pct));
       fill.style.width = width + "%";
       fill.style.display = "block";
-      node("span", "pct", l.reset_passed ? "리셋됨" : fmtPct(l.used_pct), row);
+      node("span", "pct", limitValue(l), row);
       node("span", "until", fmtUntil(l.resets_at, now), row);
       const note = limitNote(l, now, sources);
       if (note) node("span", "note", note, row);
@@ -183,7 +191,7 @@
       ["오늘 합계", fmtTokens(t.tokens), ...partialNote(t, "캐시 제외")],
       ["API 환산", t.cost_usd == null ? "—" : "$" + t.cost_usd.toFixed(2),
        ...(claudeMissing ? ["Claude 값 없음", true] : claudeStale ? ["끊기기 전 값", true] : ["Claude만 · 정가 추정", false])],
-      ["오늘 요청 수", (t.requests ?? 0).toLocaleString("en-US"), ...partialNote(t, "Claude · Codex · Kimi")],
+      ["오늘 요청 수", (t.requests ?? 0).toLocaleString("en-US"), ...partialNote(t, "도구 4곳 합계")],
     ];
   }
 
@@ -194,5 +202,5 @@
   }
 
   window.MH = { NAMES, COLORS, node, fmtTokens, fmtUntil, fmtAgo, fmtPct, fmtClock, stackedArea, requestStrip,
-                legend, limitNote, limitList, kpiItems, kpis };
+                legend, limitValue, limitNote, limitList, kpiItems, kpis };
 })();
