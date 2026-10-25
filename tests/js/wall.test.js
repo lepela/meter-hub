@@ -5,8 +5,8 @@ const { load } = require("./dom");
 const W = load(["wall.js"]).window.MHWall;
 const plain = v => JSON.parse(JSON.stringify(v));
 
-test("기본값: 90%, 아래 가운데, 여백 24", () => {
-  assert.deepEqual(plain(W.params("")), { scale: 90, pos: "bc", pad: 24 });
+test("기본값: 90%, 아래 가운데, 여백 72(작업 표시줄 48 + 24)", () => {
+  assert.deepEqual(plain(W.params("")), { scale: 90, pos: "bc", pad: 72 });
 });
 
 test("잘못된 인자는 기본값이나 범위 끝으로", () => {
@@ -35,6 +35,11 @@ test("이동한 뒤 바뀐 Wallpaper Engine 설정은 주소 인자로 옮긴다
                "?scale=70&pos=tr&pad=24&layout=a");
   assert.equal(W.queryFromProps("?scale=90&pos=bc&pad=24&layout=a", { layout: { value: "c" } }),
                "?scale=90&pos=bc&pad=24&layout=c");
+});
+
+test("주소에 pad가 없으면 넣지 않는다(기본 여백을 쓴다)", () => {
+  assert.equal(W.queryFromProps("?scale=90&pos=bc&layout=a", { scale: { value: 70 } }),
+               "?scale=70&pos=bc&layout=a");
 });
 
 test("값이 그대로면 같은 주소(다시 불러오지 않는다)", () => {

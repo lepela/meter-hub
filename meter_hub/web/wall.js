@@ -2,7 +2,8 @@
 (function () {
   const STAGE_W = 1920, STAGE_H = 480;
   const POSITIONS = ["tl", "tc", "tr", "ml", "mc", "mr", "bl", "bc", "br"];
-  const DEFAULTS = { scale: 90, pos: "bc", pad: 24 };
+  // 아래 여백 72 = 작업 표시줄(약 48) + 24. 24로는 상자 아래가 작업 표시줄에 가렸다(2026-10-25)
+  const DEFAULTS = { scale: 90, pos: "bc", pad: 72 };
 
   function arg(search, name) {
     const m = new RegExp("[?&]" + name + "=([^&]*)").exec(search || "");
@@ -49,13 +50,10 @@
   function queryFromProps(search, props) {
     const p = params(search);
     const layout = arg(search, "layout") || "a";
-    const next = {
-      scale: props.scale ? props.scale.value : p.scale,
-      pos: props.position ? props.position.value : p.pos,
-      pad: p.pad,
-      layout: props.layout ? props.layout.value : layout,
-    };
-    return `?scale=${next.scale}&pos=${next.pos}&pad=${next.pad}&layout=${next.layout}`;
+    const scale = props.scale ? props.scale.value : p.scale;
+    const pos = props.position ? props.position.value : p.pos;
+    const pad = arg(search, "pad") === null ? "" : `&pad=${p.pad}`;   // 주소에 없으면 기본 여백
+    return `?scale=${scale}&pos=${pos}${pad}&layout=${props.layout ? props.layout.value : layout}`;
   }
 
   window.MHWall = { params, box, queryFromProps };

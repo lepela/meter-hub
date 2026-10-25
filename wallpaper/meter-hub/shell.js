@@ -2,12 +2,11 @@
 // 허브가 응답할 때까지 5초마다 확인하고, 응답하면 이 페이지가 /wall 로 이동한다.
 // iframe 으로 불러오지 않는다(usage-monitor 에서 Wallpaper Engine 의 렌더러가 죽은 적이 있다).
 (function () {
-  const PAD = 24;
-
+  // 여백(pad)은 넘기지 않는다. /wall 의 기본값(작업 표시줄 높이를 더한 값)을 쓴다
   function wallUrl(base, p) {
     return base.replace(/\/+$/, "") +
       `/wall?scale=${encodeURIComponent(p.scale)}&pos=${encodeURIComponent(p.pos)}` +
-      `&pad=${PAD}&layout=${encodeURIComponent(p.layout)}`;
+      `&layout=${encodeURIComponent(p.layout)}`;
   }
 
   // Wallpaper Engine 설정 값은 { 이름: { value } } 꼴로 온다. 바뀐 항목만 온다
