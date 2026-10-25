@@ -104,6 +104,20 @@ class BuildStateTest(unittest.TestCase):
         runners = {"claude": FakeRunner(Reading("claude"), state="down"), "codex": FakeRunner(Reading("codex"))}
         self.assertEqual(self.build(runners)["rate_down"], ["claude"])
 
+    def test_ghcp_is_stacked_and_counted_today(self):
+        midnight = local_midnight(NOW)
+        ghcp = MinuteBuffer()
+        ghcp.merge(Bins(NOW - 5 * 60, 60, [5, 5, 5, 5, 5, 0]))
+        runners = {"ghcp": FakeRunner(Reading("ghcp", today=Today(10, 2, 0, 0, 3), today_since=midnight))}
+        s = self.build(runners, buffers={"claude": MinuteBuffer(), "codex": MinuteBuffer(), "ghcp": ghcp})
+        self.assertEqual(s["rate_now"], 5)
+        self.assertIn("ghcp", s["minutes"]["series"])
+        self.assertEqual((s["today"]["tokens"], s["today"]["requests"]), (12, 3))
+
+    def test_down_ghcp_is_in_rate_down(self):
+        runners = {"ghcp": FakeRunner(Reading("ghcp"), state="down")}
+        self.assertEqual(self.build(runners)["rate_down"], ["ghcp"])
+
     def test_down_source_keeps_last_values(self):
         runners = {"claude": FakeRunner(Reading("claude", limits=[lim("claude:5h")]), state="down")}
         s = self.build(runners)

@@ -30,12 +30,14 @@ def _default_sources() -> list[SourceConfig]:
         SourceConfig("claude", True, "http://127.0.0.1:4318/api/snapshot", "http://127.0.0.1:4318/stream", 30, 600),
         SourceConfig("codex", True, "http://127.0.0.1:8766/api/snapshot", "http://127.0.0.1:8766/api/events", 30, 600),
         SourceConfig("kimi", True, "http://127.0.0.1:8765/api/data", None, 60, 600),
+        # docs/contracts/ghcp-outlet.md. usage_monitor_ghcp가 출구를 내기 전에는 「끊김」이다
+        SourceConfig("ghcp", True, "http://127.0.0.1:8767/api/snapshot", "http://127.0.0.1:8767/api/events", 30, 600),
         SourceConfig("azsql", True, "http://127.0.0.1:4328/api/state", None, 300, 7200),
     ]
 
 
 DEFAULT_LIMITS = ["claude:5h", "claude:7d", "codex:primary", "codex:secondary",
-                  "kimi:limit5h", "kimi:monthTotal", "azsql:prod"]
+                  "kimi:limit5h", "kimi:monthTotal", "ghcp:premium", "azsql:prod"]
 
 
 def load_config(path: Path | None) -> Config:
