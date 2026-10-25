@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>meter-hub 배경화면</title>
+<link rel="stylesheet" href="/static/styles.css">
+<style>
+  /* styles.css의 1920×480 고정을 배경화면 전체로 덮어쓴다 */
+  html, body { width: 100%; height: 100%; }
+  #stage { position: absolute; width: 1920px; height: 480px; transform-origin: 0 0; }
+</style>
+</head>
+<body>
+<div id="stage"><main id="app"></main></div>
+<div id="offline" class="offline" hidden>허브 연결 끊김 · 다시 연결하는 중</div>
+<script src="/static/wall.js"></script>
+<script src="/static/render.js"></script>
+<script src="/static/layouts.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>
