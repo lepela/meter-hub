@@ -29,6 +29,19 @@ test("오른쪽 위·왼쪽 가운데", () => {
   assert.deepEqual([ml.left, ml.top], [10, (1000 - 125) / 2]);
 });
 
+test("이동한 뒤 바뀐 Wallpaper Engine 설정은 주소 인자로 옮긴다", () => {
+  assert.equal(W.queryFromProps("?scale=90&pos=bc&pad=24&layout=a",
+                                { scale: { value: 70 }, position: { value: "tr" } }),
+               "?scale=70&pos=tr&pad=24&layout=a");
+  assert.equal(W.queryFromProps("?scale=90&pos=bc&pad=24&layout=a", { layout: { value: "c" } }),
+               "?scale=90&pos=bc&pad=24&layout=c");
+});
+
+test("값이 그대로면 같은 주소(다시 불러오지 않는다)", () => {
+  assert.equal(W.queryFromProps("?scale=90&pos=bc&pad=24&layout=a", { scale: { value: 90 } }),
+               "?scale=90&pos=bc&pad=24&layout=a");
+});
+
 test("상자가 화면 높이를 넘으면 높이에 맞춘다", () => {
   const b = W.box(400, 90, 100, "tl", 0);
   assert.deepEqual([b.left, b.top, b.k], [0, 0, 90 * 4 / 1920]);

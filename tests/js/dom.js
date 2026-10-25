@@ -37,12 +37,15 @@ function makeDocument() {
 
 const WEB = path.join(__dirname, "..", "..", "meter_hub", "web");
 
-function load(files, extra = {}) {
+// baseDir: 읽을 폴더. 기본은 meter_hub/web, 배경화면 껍데기는 SHELL을 넘긴다
+function load(files, extra = {}, baseDir = WEB) {
   const document = makeDocument();
   const window = {};
   const ctx = vm.createContext({ window, document, console, ...extra });
-  for (const f of files) vm.runInContext(fs.readFileSync(path.join(WEB, f), "utf8"), ctx, { filename: f });
+  for (const f of files) vm.runInContext(fs.readFileSync(path.join(baseDir, f), "utf8"), ctx, { filename: f });
   return { window, document, FakeNode };
 }
 
-module.exports = { load, FakeNode };
+const SHELL = path.join(__dirname, "..", "..", "wallpaper", "meter-hub");
+
+module.exports = { load, FakeNode, SHELL };

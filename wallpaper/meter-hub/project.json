@@ -1,0 +1,57 @@
+{
+	"description": "계측기 출구를 모은 사용량 대시보드(meter-hub). 같은 PC에서 허브(127.0.0.1:4340)가 돌고 있어야 한다.",
+	"file": "index.html",
+	"general": {
+		"properties": {
+			"scale": {
+				"order": 100,
+				"text": "크기 (화면 폭 대비 %)",
+				"type": "slider",
+				"min": 30,
+				"max": 100,
+				"step": 5,
+				"value": 90
+			},
+			"position": {
+				"order": 101,
+				"text": "위치",
+				"type": "combo",
+				"value": "bc",
+				"options": [
+					{ "label": "왼쪽 위", "value": "tl" },
+					{ "label": "가운데 위", "value": "tc" },
+					{ "label": "오른쪽 위", "value": "tr" },
+					{ "label": "왼쪽 가운데", "value": "ml" },
+					{ "label": "한가운데", "value": "mc" },
+					{ "label": "오른쪽 가운데", "value": "mr" },
+					{ "label": "왼쪽 아래", "value": "bl" },
+					{ "label": "가운데 아래", "value": "bc" },
+					{ "label": "오른쪽 아래", "value": "br" }
+				]
+			},
+			"layout": {
+				"order": 102,
+				"text": "배치",
+				"type": "combo",
+				"value": "a",
+				"options": [
+					{ "label": "A · 숫자·흐름·한도", "value": "a" },
+					{ "label": "B · 타임라인 우선", "value": "b" },
+					{ "label": "C · 도구별 분해", "value": "c" }
+				]
+			},
+			"huburl": {
+				"order": 103,
+				"text": "허브 주소",
+				"type": "textinput",
+				"value": "http://127.0.0.1:4340"
+			}
+		}
+	},
+	"tags": [
+		"Unspecified"
+	],
+	"title": "meter-hub",
+	"type": "web",
+	"visibility": "private"
+}

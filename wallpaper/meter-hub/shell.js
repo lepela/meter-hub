@@ -1,0 +1,48 @@
+// Wallpaper Engine 웹 배경화면 껍데기. 화면은 허브가 내주는 /wall 이다.
+// 허브가 응답할 때까지 5초마다 확인하고, 응답하면 이 페이지가 /wall 로 이동한다.
+// iframe 으로 불러오지 않는다(usage-monitor 에서 Wallpaper Engine 의 렌더러가 죽은 적이 있다).
+(function () {
+  const PAD = 24;
+
+  function wallUrl(base, p) {
+    return base.replace(/\/+$/, "") +
+      `/wall?scale=${encodeURIComponent(p.scale)}&pos=${encodeURIComponent(p.pos)}` +
+      `&pad=${PAD}&layout=${encodeURIComponent(p.layout)}`;
+  }
+
+  // Wallpaper Engine 설정 값은 { 이름: { value } } 꼴로 온다. 바뀐 항목만 온다
+  function applyProps(current, props) {
+    const next = Object.assign({}, current);
+    if (props.scale) next.scale = props.scale.value;
+    if (props.position) next.pos = props.position.value;
+    if (props.layout) next.layout = props.layout.value;
+    if (props.huburl) next.base = props.huburl.value;
+    return next;
+  }
+
+  window.MHShell = { wallUrl, applyProps };
+  if (typeof fetch === "undefined") return;          // 시험 환경
+
+  let current = { scale: 90, pos: "bc", layout: "a", base: "http://127.0.0.1:4340" };
+  let timer = null;
+  const wait = document.getElementById("wait");
+  const two = n => String(n).padStart(2, "0");
+
+  function probe() {
+    clearTimeout(timer);
+    // no-cors: 응답 내용은 읽지 못하지만 서버가 살아 있는지는 알 수 있다
+    fetch(current.base.replace(/\/+$/, "") + "/api/state", { mode: "no-cors", cache: "no-store" })
+      .then(() => { location.replace(wallUrl(current.base, current)); })
+      .catch(() => {
+        const d = new Date();
+        wait.textContent = `meter-hub 대기 중 · ${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())} 확인`;
+        timer = setTimeout(probe, 5000);
+      });
+  }
+
+  window.wallpaperPropertyListener = {
+    applyUserProperties(props) { current = applyProps(current, props); probe(); },
+  };
+  // Wallpaper Engine은 처음에 설정 값을 한 번 넘긴다. 그 전에 기본값으로 이동하지 않게 잠시 기다린다
+  timer = setTimeout(probe, 1500);
+})();

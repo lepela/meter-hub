@@ -45,8 +45,27 @@
     stage.style.transform = `scale(${b.k})`;
   }
 
-  window.MHWall = { params, box };
+  // 껍데기가 /wall 로 이동한 뒤에는 Wallpaper Engine 설정이 이 페이지로 온다. 주소 인자로 옮긴다
+  function queryFromProps(search, props) {
+    const p = params(search);
+    const layout = arg(search, "layout") || "a";
+    const next = {
+      scale: props.scale ? props.scale.value : p.scale,
+      pos: props.position ? props.position.value : p.pos,
+      pad: p.pad,
+      layout: props.layout ? props.layout.value : layout,
+    };
+    return `?scale=${next.scale}&pos=${next.pos}&pad=${next.pad}&layout=${next.layout}`;
+  }
+
+  window.MHWall = { params, box, queryFromProps };
   if (typeof location === "undefined") return;     // 시험 환경
+  window.wallpaperPropertyListener = {
+    applyUserProperties(props) {
+      const next = queryFromProps(location.search, props);
+      if (next !== location.search) location.replace(location.pathname + next);
+    },
+  };
   window.addEventListener("resize", place);
   place();
 })();
