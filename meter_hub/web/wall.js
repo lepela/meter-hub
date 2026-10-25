@@ -7,7 +7,12 @@
 
   function arg(search, name) {
     const m = new RegExp("[?&]" + name + "=([^&]*)").exec(search || "");
-    return m ? decodeURIComponent(m[1]) : null;
+    if (!m) return null;
+    try {
+      return decodeURIComponent(m[1]);
+    } catch (e) {
+      return null;           // 잘못된 퍼센트 인코딩은 인자가 없는 것으로 본다
+    }
   }
 
   function num(value, def, min, max) {
@@ -25,9 +30,9 @@
     };
   }
 
-  // 상자 폭 = 화면 폭 × scale%, 높이 = 폭/4. 높이가 화면을 넘으면 높이에 맞춘다
+  // 상자 폭 = 화면 폭 × scale%(가로 여백을 뺀 폭을 넘지 않는다), 높이 = 폭/4. 높이가 화면을 넘으면 높이에 맞춘다
   function box(viewW, viewH, scale, pos, pad) {
-    let w = viewW * scale / 100;
+    let w = Math.min(viewW * scale / 100, Math.max(0, viewW - 2 * pad));
     let h = w * STAGE_H / STAGE_W;
     const maxH = viewH - 2 * pad;
     if (h > maxH) { h = Math.max(0, maxH); w = h * STAGE_W / STAGE_H; }
@@ -56,12 +61,20 @@
     return `?scale=${scale}&pos=${pos}${pad}&layout=${props.layout ? props.layout.value : layout}`;
   }
 
-  window.MHWall = { params, box, queryFromProps };
+  // 설정이 바뀌었을 때 갈 주소. 허브 주소(huburl)가 바뀌면 새 허브의 /wall로 간다. 바뀐 것이 없으면 null
+  function nextUrl(origin, pathname, search, props) {
+    const base = props.huburl && props.huburl.value ? String(props.huburl.value).replace(/\/+$/, "") : origin;
+    const query = queryFromProps(search, props);
+    if (base === origin && query === search) return null;
+    return base + pathname + query;
+  }
+
+  window.MHWall = { params, box, queryFromProps, nextUrl };
   if (typeof location === "undefined") return;     // 시험 환경
   window.wallpaperPropertyListener = {
     applyUserProperties(props) {
-      const next = queryFromProps(location.search, props);
-      if (next !== location.search) location.replace(location.pathname + next);
+      const next = nextUrl(location.origin, location.pathname, location.search, props);
+      if (next) location.replace(next);
     },
   };
   window.addEventListener("resize", place);

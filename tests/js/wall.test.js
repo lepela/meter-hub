@@ -47,6 +47,32 @@ test("값이 그대로면 같은 주소(다시 불러오지 않는다)", () => {
                "?scale=90&pos=bc&pad=24&layout=a");
 });
 
+test("100%에 좌우 위치를 골라도 가로가 화면 안에 든다(여백 포함)", () => {
+  const tl = W.box(1707, 1067, 100, "tl", 72);
+  const tr = W.box(1707, 1067, 100, "tr", 72);
+  assert.ok(tl.left >= 72 && tl.left + 1920 * tl.k <= 1707 - 72 + 1e-9, JSON.stringify(tl));
+  assert.ok(tr.left >= 72 - 1e-9, JSON.stringify(tr));
+});
+
+test("잘못된 퍼센트 인코딩은 기본값으로 본다(예외 없음)", () => {
+  assert.equal(W.params("?scale=%").scale, 90);
+  assert.equal(W.params("?pos=%E0%A4%A").pos, "bc");
+});
+
+test("/wall에서 허브 주소가 바뀌면 새 허브의 /wall로 간다", () => {
+  assert.equal(W.nextUrl("http://127.0.0.1:4340", "/wall", "?scale=90&pos=bc&layout=a",
+                         { huburl: { value: "http://127.0.0.1:4999/" } }),
+               "http://127.0.0.1:4999/wall?scale=90&pos=bc&layout=a");
+  assert.equal(W.nextUrl("http://127.0.0.1:4340", "/wall", "?scale=90&pos=bc&layout=a",
+                         { huburl: { value: "http://127.0.0.1:4999" }, scale: { value: 70 } }),
+               "http://127.0.0.1:4999/wall?scale=70&pos=bc&layout=a");
+});
+
+test("바뀐 것이 없으면 다시 불러오지 않는다(null)", () => {
+  assert.equal(W.nextUrl("http://127.0.0.1:4340", "/wall", "?scale=90&pos=bc&layout=a",
+                         { huburl: { value: "http://127.0.0.1:4340/" }, scale: { value: 90 } }), null);
+});
+
 test("상자가 화면 높이를 넘으면 높이에 맞춘다", () => {
   const b = W.box(400, 90, 100, "tl", 0);
   assert.deepEqual([b.left, b.top, b.k], [0, 0, 90 * 4 / 1920]);
