@@ -3,7 +3,7 @@
 
 # 화면에 보일 한도 창. 순서대로 그린다. 출처가 내지 않는 키는 빠진다.
 limits = ["claude:5h", "claude:7d", "codex:primary", "codex:secondary",
-          "kimi:limit5h", "kimi:monthTotal", "ghcp:premium", "azsql:prod"]
+          "kimi:limit5h", "kimi:monthTotal", "ghcp:premium", "ghcp:month", "azsql:prod"]
 
 [server]
 port = 4340                 # 127.0.0.1에만 연다

@@ -37,7 +37,7 @@ def _default_sources() -> list[SourceConfig]:
 
 
 DEFAULT_LIMITS = ["claude:5h", "claude:7d", "codex:primary", "codex:secondary",
-                  "kimi:limit5h", "kimi:monthTotal", "ghcp:premium", "azsql:prod"]
+                  "kimi:limit5h", "kimi:monthTotal", "ghcp:premium", "ghcp:month", "azsql:prod"]
 
 
 def load_config(path: Path | None) -> Config:
