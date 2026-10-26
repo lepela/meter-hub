@@ -49,6 +49,17 @@ class BuildStateTest(unittest.TestCase):
         s = self.build(runners, cfg=config(["kimi:limit5h", "claude:5h", "azsql:prod"]))
         self.assertEqual([l["key"] for l in s["limits"]], ["kimi:limit5h", "claude:5h"])
 
+    def test_old_config_with_only_ghcp_premium_shows_month_row(self):
+        """예전 기본 목록(ghcp:premium만)을 복사한 설정에서도 2판의 ghcp:month 줄이 그 자리에 보인다."""
+        runners = {"ghcp": FakeRunner(Reading("ghcp", limits=[lim("ghcp:month")]))}
+        s = self.build(runners, cfg=config(["ghcp:premium", "azsql:prod"]))
+        self.assertEqual([l["key"] for l in s["limits"]], ["ghcp:month"])
+
+    def test_ghcp_month_is_not_shown_twice(self):
+        runners = {"ghcp": FakeRunner(Reading("ghcp", limits=[lim("ghcp:month")]))}
+        s = self.build(runners, cfg=config(["ghcp:premium", "ghcp:month"]))
+        self.assertEqual([l["key"] for l in s["limits"]], ["ghcp:month"])
+
     def test_disabled_source_limits_are_dropped(self):
         cfg = config(["kimi:limit5h", "claude:5h"])
         next(x for x in cfg.sources if x.name == "kimi").enabled = False

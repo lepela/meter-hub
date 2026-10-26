@@ -17,12 +17,23 @@ NOTIFY_MIN_INTERVAL = 1.0
 SOURCE_NAMES = {"claude": "Claude", "codex": "Codex", "kimi": "Kimi", "ghcp": "GHCP", "azsql": "Azure SQL"}
 
 
+#: 설정의 키가 응답에 없을 때 대신 쓸 키. GHCP 2판은 무제한 좌석에서 ghcp:premium 대신 ghcp:month만 낸다.
+#: 예전 기본 목록(ghcp:premium만)을 복사한 config.toml에서도 GHCP 줄이 보이게 한다
+LIMIT_ALIASES = {"ghcp:premium": "ghcp:month"}
+
+
 def _limit_rows(keys: list[str], limits_by_key: dict, sources: dict) -> list[dict]:
     """설정 순서대로 한도 줄을 만든다. 값을 한 번도 받지 못한 채 끊긴 출처는 자리표시 줄로 남겨 끊긴 것이 보이게 한다."""
-    rows = []
+    rows, shown = [], set()
     for key in keys:
+        alias = LIMIT_ALIASES.get(key)
+        if key not in limits_by_key and alias in limits_by_key:
+            key = alias
+        if key in shown:
+            continue
         if key in limits_by_key:
             rows.append(limits_by_key[key])
+            shown.add(key)
             continue
         source, _, window = key.partition(":")
         status = sources.get(source)
