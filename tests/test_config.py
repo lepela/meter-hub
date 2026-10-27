@@ -139,6 +139,22 @@ class LaunchConfigTest(unittest.TestCase):
                          (LaunchSettings().retry_seconds, LaunchSettings().max_attempts, None))
         self.assertEqual(len(cfg.warnings), 4)
 
+    def test_non_finite_numbers_fall_back_with_warning(self):
+        """M7 리뷰 #1: inf·nan이 int() 변환에서 예외를 내 허브가 뜨지 못했다."""
+        for value in ("inf", "nan", "-inf"):
+            with self.subTest(value=value):
+                cfg = self.load(f"[launch]\nretry_seconds = {value}\nmax_attempts = {value}\n")
+                self.assertEqual((cfg.launch.retry_seconds, cfg.launch.max_attempts),
+                                 (LaunchSettings().retry_seconds, LaunchSettings().max_attempts))
+                self.assertEqual(len(cfg.warnings), 2)
+
+    def test_fractional_seconds_are_kept(self):
+        """M7 리뷰 #2: 120.5초가 120으로 잘렸다. 초 칸은 소수를 그대로 쓰고, 횟수는 정수만 받는다."""
+        cfg = self.load("[launch]\nstartup_grace_seconds = 120.5\nmax_attempts = 2.5\n")
+        self.assertEqual(cfg.launch.startup_grace_seconds, 120.5)
+        self.assertEqual(cfg.launch.max_attempts, LaunchSettings().max_attempts)
+        self.assertEqual(len(cfg.warnings), 1)
+
     def test_launch_section_that_is_not_a_table_is_ignored(self):
         cfg = self.load("launch = 1\n")
         self.assertEqual(cfg.launch, LaunchSettings())

@@ -1,4 +1,5 @@
 """config.toml → Config. 파일이 없으면 기본값을 쓴다."""
+import math
 import tomllib
 from dataclasses import dataclass, field, replace
 from pathlib import Path, PureWindowsPath
@@ -19,10 +20,10 @@ class LaunchSpec:
 class LaunchSettings:
     enabled: bool = True
     log_dir: Path | None = None          # None이면 %LOCALAPPDATA%\meter-hub\launch
-    startup_grace_seconds: float = 120
-    down_for_seconds: float = 60
-    start_timeout_seconds: float = 90
-    retry_seconds: float = 300
+    startup_grace_seconds: float = 120.0
+    down_for_seconds: float = 60.0
+    start_timeout_seconds: float = 90.0
+    retry_seconds: float = 300.0
     max_attempts: int = 3
 
 
@@ -105,13 +106,17 @@ def _launch_settings(table, warnings: list[str]) -> LaunchSettings:
         warnings.append("launch.log_dir는 문자열이어야 합니다. 기본 위치를 씁니다")
         log_dir = ""
     numbers = {}
-    for key in ("startup_grace_seconds", "down_for_seconds", "start_timeout_seconds", "retry_seconds",
-                "max_attempts"):
+    for key in ("startup_grace_seconds", "down_for_seconds", "start_timeout_seconds", "retry_seconds"):
         value, default = table.get(key, getattr(d, key)), getattr(d, key)
-        if isinstance(value, bool) or not isinstance(value, (int, float)) or value < 0:
-            warnings.append(f"launch.{key}는 0 이상의 숫자여야 합니다. 기본값 {default}를 씁니다")
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0:
+            warnings.append(f"launch.{key}는 0 이상의 유한한 숫자여야 합니다. 기본값 {default:g}를 씁니다")
             value = default
-        numbers[key] = type(default)(value)
+        numbers[key] = float(value)
+    attempts = table.get("max_attempts", d.max_attempts)
+    if isinstance(attempts, bool) or not isinstance(attempts, int) or attempts < 0:
+        warnings.append(f"launch.max_attempts는 0 이상의 정수여야 합니다. 기본값 {d.max_attempts}를 씁니다")
+        attempts = d.max_attempts
+    numbers["max_attempts"] = attempts
     return LaunchSettings(enabled=enabled, log_dir=Path(log_dir) if log_dir else None, **numbers)
 
 
