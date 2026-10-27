@@ -30,6 +30,8 @@
 - 허브가 토큰·자격 증명 파일을 읽는다. Kimi Code 앱 서버(`server.token` 인증)를 직접 부른다
 - 계측기 코드나 규칙이 허브로 옮겨 와서 계측기 폴더의 경계가 흐려진다
 - 계측기 하나가 꺼졌을 때 화면이 멈춘 값을 살아 있는 값처럼 보인다
+- (2026-10-27 추가, §11) 허브가 계측기 프로세스를 끝내거나, 같은 계측기를 둘 띄우거나, 실패하는 계측기를 끝없이 다시 띄운다
+- (2026-10-27 추가, §11) 허브가 로그인·MFA가 필요한 계측기를 사람 없이 띄운다
 
 ## 3. 제약
 
@@ -129,6 +131,7 @@
 - 바 모니터에 띄우는 방식은 `usage-monitor/usage_monitor/kiosk.py`의 방식과 같다. 1920×480 디스플레이를 찾아 Chrome `--kiosk --app=<주소> --window-position=<x,y>`로 띄우고, 전용 프로필(`meter-hub-kiosk`)을 쓴다. 코드는 복사하지 않고 같은 방식으로 새로 쓴다
 - 바 모니터에는 허브 키오스크 하나만 띄운다. `usage-monitor` 키오스크와 동시에 띄우지 않는다
 - 허브 포트는 4340(설계자 판단. 4318·4328·8765·8766·8770과 겹치지 않는다)
+- (2026-10-27 추가) 꺼진 계측기는 허브가 다시 띄운다. 실행 명령은 설정 파일로만 받는다. §11
 
 ## 7. 마일스톤
 
@@ -145,6 +148,8 @@
 | **M2** | A안 화면. 1920×480 고정 페이지 | 실제 데이터로 A안이 그려짐. 계측기 하나를 끈 상태의 표시 확인. 캡처 1장 | 정형 디자인의 색·글자 크기·밀도 |
 | **M3** | B·C안과 배치 고르기. `?layout=`, 설정 기본값, 자동 순환 | 세 배치가 같은 상태로 그려짐. 180분 버퍼가 차는 것 확인. 캡처 3장 | 기본 배치를 무엇으로 할지, 순환을 켤지 |
 | **M4W** | 배경화면판(§10). `/wall` 페이지, Wallpaper Engine 껍데기, 서버 자동 실행, 껍데기 설치 명령, README | 재로그인 후 서버가 뜨고, 노트북 화면(Monitor0)에 허브 배경화면이 아래 가운데 90%로 보임. 서버가 꺼져 있으면 껍데기가 「대기 중」을 보이다가 서버가 뜨면 이동함 | 배경화면 크기·위치 기본값, `azsql-meter` 자동 실행을 되살릴지(사용자가 정한다) |
+| **M6** | 계측기 다시 띄우기(§11) — 설정·판정·실행. `[launch]`·`[sources.<이름>.launch]` 읽기, 띄우는 조건 판정, 분리 실행과 로그, `serve --no-launch` | 판정·실행을 가짜 시계·가짜 실행기로 도는 단위 시험. 실제 PC에서 GHCP 계측기를 끄면 허브가 다시 띄우고 화면이 「연결됨」으로 돌아옴 | 기다림 시간 기본값(시작 유예 120초·끊김 지속 60초·재시도 300초·3회) |
+| **M7** | 다시 띄우기 화면 표시와 적용(§11). `/api/state`의 `launch`, 끊김 표시 문구, README·`config.example.toml`, 이 PC의 `config.toml` | 화면에 「다시 띄우는 중」·「다시 띄우기 실패」가 보임(캡처). 재로그인 후 Codex·GHCP가 손대지 않아도 뜸 | 「끊김」이 아닐 때도 허브가 띄운 기록(시각·횟수)을 화면에 보일지 |
 | **M5** | 바 모니터 띄우기(뒤로 미룸, 2026-10-25). 키오스크 실행 명령, 종료 명령. 자동 실행은 M4W의 것을 쓴다 | 재부팅 후 바 모니터에 허브가 뜸. 1920×480 디스플레이가 없을 때 오류 문구가 나옴 | `usage-monitor` 키오스크의 자동 실행을 끌지(사용자가 정한다) |
 
 ## 8. 후속 (첫 판 뒤)
@@ -190,3 +195,86 @@
 - **`azsql-meter`가 떠 있어야 Azure SQL 한도가 보인다.** 허브는 그 출구를 읽을 뿐이다. 2026-10-24 확인 시 `azsql-meter`의 로그인 자동 실행(HKCU Run `AzSqlMeter`)이 없어졌다. 되살릴지는 사용자가 정한다(`python -m azsql_meter autostart on`)
 - **`usage-monitor` 수신기가 4318에서 연결을 받아야 Claude 값이 보인다.** 2026-10-24 22:55부터 accept 실패(WinError 64)로 멈춰 있다. 수정은 별도 세션의 브랜치 `claude/bold-fermi-6ce45a`에 있고 리뷰 전이다. 반영 전에는 배경화면에서 Claude가 「끊김」으로 나온다
 - **`C:\work`의 Google Drive 동기화를 해제했다(2026-10-25 사용자).** 동기화 중에는 새 파일마다 `\work\.tmp.driveupload\`로 하드링크가 하나 더 생겨, 링크 수를 검사하는 도구(브레인스토밍 목업 서버)가 파일을 거부했다. 허브 서버는 링크 수를 검사하지 않는다. `C:\work\.tmp.driveupload`에 남은 파일(2026-10-25 기준 12,029개)은 `C:\work\CLAUDE.md` §7에 따라 `_to_delete/`로 격리할 대상이다. 이 저장소의 일이 아니다
+
+## 11. 꺼진 계측기 다시 띄우기 (2026-10-27 추가)
+
+계측기가 자주 꺼져 화면이 「끊김」으로 남는다. 2026-10-26~27에 확인한 원인은 셋이다. 트레이 메뉴의 종료, Codex 서버를 띄운 세션이 끝나며 서버도 사라진 것, 자동 실행이 없는 계측기(Codex·GHCP)가 재부팅 뒤 뜨지 않은 것이다. 허브가 꺼진 계측기를 대신 띄운다(사용자 결정, 안 A).
+
+Kimi 한도는 Kimi Code 로컬 서버가 떠 있어야 수집된다. 이 조건은 계측기 밖에 있어 이 절에서 다루지 않는다. 계측기가 떠 있으면 출구는 응답하므로 「연결됨 · 유휴」로 보인다.
+
+### 정한 것 (사용자 결정)
+
+- 허브가 꺼진 계측기를 띄운다. 계측기 저장소의 코드는 고치지 않고, 실행 명령만 설정으로 받는다
+- 로그인·MFA가 필요한 계측기는 사람 없이 띄우지 않는다(`C:\work\CLAUDE.md` §7)
+
+### 설정 (설계자 판단)
+
+실행 명령은 PC마다 다르므로 코드에 기본값을 두지 않는다. `launch` 표가 없는 출처는 띄우지 않는다.
+
+```toml
+[launch]                       # 모든 출처에 같이 적용. 값을 생략하면 아래 기본값
+enabled = true                 # false면 아무것도 띄우지 않는다
+log_dir = ""                   # 비우면 %LOCALAPPDATA%\meter-hub\launch
+startup_grace_seconds = 120    # 허브가 뜬 뒤 이 시간 동안은 띄우지 않는다
+down_for_seconds = 60          # 「끊김」이 이 시간 이어져야 띄운다
+start_timeout_seconds = 90     # 띄운 뒤 이 시간 안에 「끊김」을 벗어나지 못하면 실패 1회
+retry_seconds = 300            # 실패한 뒤 다음 시도까지
+max_attempts = 3               # 연달아 이만큼 실패하면 멈춘다
+
+[sources.codex.launch]
+command = ['C:\work\99_코드\usage_monitor_codex\.venv\Scripts\python.exe', '-m', 'usage_monitor_codex', 'serve']
+cwd = 'C:\work\99_코드\usage_monitor_codex'
+```
+
+- `command`는 문자열 배열이다. 셸을 거치지 않고 그대로 실행한다. 첫 항목은 절대 경로다
+- `cwd`는 필수다. 상대 경로를 쓰는 계측기(`usage_monitor_ghcp`는 설치되지 않아 폴더 안에서만 import된다)가 있다
+- 출처별 `enabled = false`로 그 출처만 끌 수 있다
+- `azsql`의 `launch` 표는 읽지 않는다. 설정에 있으면 허브 로그에 무시했다고 적는다. `azsql-meter`는 `az login`으로 받은 자격을 쓴다(사용자 결정의 둘째 항목). 자동 실행은 그 계측기의 Run 값 `AzSqlMeter`가 맡는다
+
+### 띄우는 조건 (설계자 판단)
+
+아래를 모두 만족할 때 띄운다. 허브는 5초마다 판정한다.
+
+1. `[launch] enabled`와 출처의 `launch`가 켜져 있다
+2. 러너 상태가 「끊김」(연속 실패 3회, §5 신선도)이고, `down_for_seconds` 이상 이어졌다. 「연결됨 · 유휴」는 띄우지 않는다. 출구가 응답하기 때문이다
+3. 허브가 뜬 지 `startup_grace_seconds`가 지났다. 로그인 직후에는 Run 값으로 뜨는 계측기(Claude·Kimi·Azure SQL)와 허브가 함께 뜬다. 계측기가 포트를 열기 전에 허브가 하나를 더 띄우지 않게 한다
+4. 출구 주소(`url`)의 포트가 비어 있다. 허브가 그 포트에 `127.0.0.1`과 `0.0.0.0`으로 한 번씩 bind해 보고 바로 닫는다. listen은 하지 않는다. Windows에서는 한쪽 주소에서 듣는 프로그램이 있어도 다른 쪽 bind가 성공한다(2026-10-27 실측). bind가 실패하면 다른 프로세스가 포트를 잡고 있는 것이다. 계측기가 떠 있지만 응답하지 않거나(2026-10-24 `usage-monitor` WinError 64), 다른 프로그램이 그 포트를 쓴다(§4의 8765 충돌). 어느 쪽이든 띄우지 않고 「포트 사용 중」으로 둔다
+5. 허브가 앞서 띄운 그 출처의 프로세스가 살아 있지 않다
+6. 연속 실패가 `max_attempts`보다 적고, 마지막 실패 뒤 `retry_seconds`가 지났다
+
+### 띄운 뒤 (설계자 판단)
+
+- 출처가 「끊김」을 벗어나면(연결됨·유휴) 성공이다. 연속 실패 횟수를 0으로 되돌린다
+- `start_timeout_seconds` 안에 벗어나지 못하거나, 그 전에 프로세스가 끝나면 실패 1회다. 끝난 경우 종료 코드를 기록한다
+- 연속 실패가 `max_attempts`에 이르면 그 출처는 더 띄우지 않는다(「다시 띄우기 멈춤」). 출처가 다른 이유로 살아나거나 허브를 다시 띄우면 풀린다
+- 사용자가 트레이 메뉴로 계측기를 끝내도 허브는 다시 띄운다. 그 계측기를 꺼 두려면 그 출처의 `launch.enabled = false`로 바꾸고 허브를 다시 띄운다
+
+### 실행 방식 (설계자 판단)
+
+- 허브는 계측기를 띄우기만 한다. 끝내거나 재시작하지 않는다. 허브가 꺼져도 계측기는 계속 돈다
+- Windows 생성 플래그는 `CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP | CREATE_BREAKAWAY_FROM_JOB`이다
+  - `CREATE_NO_WINDOW`: `python.exe` 같은 콘솔 프로그램으로 띄우면 콘솔 창이 보이지 않는다. 숨겨진 콘솔이 하나 붙으므로 계측기가 다시 띄우는 콘솔 프로그램(`codex` 등)도 창이 뜨지 않는다. `DETACHED_PROCESS`는 쓰지 않는다. 콘솔이 없는 프로세스가 콘솔 프로그램을 띄우면 새 창이 뜬다
+  - `pythonw.exe`는 GUI 프로그램이라 이 플래그가 적용되지 않는다(M6 리뷰 #2). 그 계측기가 띄우는 콘솔 프로그램의 창은 계측기가 Run 값으로 뜰 때와 같다. 허브가 바꾸지 않는다
+  - `CREATE_BREAKAWAY_FROM_JOB`: 허브가 작업 개체(job) 안에서 돌 때 허브와 함께 계측기가 끝나지 않게 한다. 작업 개체가 이탈을 허락하지 않아 실패하면 이 플래그를 빼고 한 번 더 띄운다
+- 표준 입력은 비우고, 표준 출력과 오류는 한 파일로 보낸다. 파일은 `<log_dir>\<출처>-<YYYYMMDD-HHMMSS>.log`이고 출처마다 최근 5개만 남긴다. 계측기 폴더에는 쓰지 않는다
+- 허브 로그(`hub.log`)에는 띄운 시각·명령·PID·결과를 한 줄씩 적는다
+- 중복 실행을 막는 것은 조건 3~5다. 허브가 둘 뜨면 둘째는 4340을 열지 못하고 끝나므로, 다시 띄우기는 한 허브에서만 돈다. 그 밖에 Claude·Kimi 트레이는 스스로 하나만 뜬다
+- `serve --fixtures`와 `serve --no-launch`에서는 띄우지 않는다. 개발용 둘째 허브(`--port 4341`)가 계측기를 띄우지 않게 한다
+
+### 화면 (설계자 판단)
+
+- `/api/state`의 `sources.<출처>`에 `launch`를 더한다. `state`는 `off`(설정 없음)·`waiting`(조건 대기)·`starting`(띄우고 응답 대기)·`port_busy`·`stopped`(다시 띄우기 멈춤)이고, `attempts`·`last_launch_at`·`last_error`를 함께 낸다
+- 화면에는 「끊김」일 때만 덧붙인다. `starting`은 「끊김 · 다시 띄우는 중」, `stopped`는 「끊김 · 다시 띄우기 멈춤」, `port_busy`는 「끊김 · 포트 사용 중」이다. 연결되면 아무것도 덧붙이지 않는다
+
+### 이 PC의 설정 (2026-10-27 실측)
+
+| 출처 | `command` | `cwd` | 지금의 자동 실행 |
+|---|---|---|---|
+| claude | `…\Python312\pythonw.exe -m usage_monitor run` | `C:\work\99_코드\usage-monitor` | Run `UsageMonitor` |
+| codex | `…\usage_monitor_codex\.venv\Scripts\python.exe -m usage_monitor_codex serve` | `C:\work\99_코드\usage_monitor_codex` | 없음 |
+| kimi | `…\Python312\pythonw.exe -m usage_monitor_kimi tray` | `C:\work\99_코드\usage_monitor_kimi` | Run `usage-monitor-kimi` |
+| ghcp | `…\Python312\pythonw.exe -m usage_monitor_ghcp serve` | `C:\work\99_코드\usage_monitor_ghcp` | 없음 |
+| azsql | (띄우지 않음) | — | Run `AzSqlMeter` |
+
+- 넷 모두 `launch`를 둔다. Claude·Kimi는 Run 값으로 로그인 때 뜨지만 트레이 메뉴로 끝나면 다시 뜨지 않는다. 로그인 때 겹치는 것은 조건 3(시작 유예)과 각 트레이의 단일 실행이 막는다
+- Codex는 지금 Codex 런타임의 `python.exe`로 떠 있다. README의 명령은 `.venv`의 `python.exe`다. 허브는 README 명령을 쓴다

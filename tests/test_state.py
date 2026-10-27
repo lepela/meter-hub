@@ -159,6 +159,25 @@ class BuildStateTest(unittest.TestCase):
         s = self.build({"codex": FakeRunner(None, state="idle")})
         self.assertEqual((s["limits"], s["sources"]["codex"]["observed_at"], s["kimi_requests"]), ([], None, None))
 
+    def test_sources_carry_launch_status(self):
+        runners = {"claude": FakeRunner(None, state="down")}
+        launch = {"state": "starting", "attempts": 0, "last_launch_at": NOW - 5, "last_error": None}
+        s = build_state(runners, {}, config(), NOW, started_at=NOW - 100, launch_status=lambda name: launch)
+        self.assertEqual(s["sources"]["claude"]["launch"], launch)
+        self.assertEqual(self.build(runners)["sources"]["claude"]["launch"],
+                         {"state": "off", "attempts": 0, "last_launch_at": None, "last_error": None})
+
+    def test_hub_state_uses_supervisor_status(self):
+        hub = Hub(config(), {"claude": FakeRunner(None, state="down")}, clock=FakeClock(NOW))
+        self.assertIsNone(hub.supervisor)
+        self.assertEqual(hub.state()["sources"]["claude"]["launch"]["state"], "off")
+
+        class FakeSupervisor:
+            def status(self, name):
+                return {"state": "stopped", "attempts": 3, "last_launch_at": NOW - 600, "last_error": "x"}
+        hub.supervisor = FakeSupervisor()
+        self.assertEqual(hub.state()["sources"]["claude"]["launch"]["state"], "stopped")
+
 
 class HubTest(unittest.TestCase):
     def test_hub_notify_throttles_to_one_per_second(self):

@@ -129,9 +129,14 @@
     }
   }
 
+  // 허브가 끊긴 계측기를 다시 띄우는 상태(스펙 §11). waiting·off는 덧붙이지 않는다
+  const LAUNCH_NOTES = { starting: "다시 띄우는 중", stopped: "다시 띄우기 멈춤", port_busy: "포트 사용 중" };
+
   function downNote(src, sources) {
-    const last = (sources[src] || {}).last_success_at;
-    return last ? `끊김 · 마지막 ${fmtClock(last)}` : "끊김";
+    const s = sources[src] || {};
+    const launch = LAUNCH_NOTES[(s.launch || {}).state];
+    if (launch) return `끊김 · ${launch}`;
+    return s.last_success_at ? `끊김 · 마지막 ${fmtClock(s.last_success_at)}` : "끊김";
   }
 
   // 한도 한 줄의 값 칸: 무제한 → 「무제한」, 리셋 경과 → 「리셋됨」, 그 밖 → 쓴 %

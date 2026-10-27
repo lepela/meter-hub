@@ -1,8 +1,8 @@
 # meter-hub
 
-이 PC에서 도는 사용량 계측기 네 곳의 출구를 읽어 한 화면에 모은다. 화면은 배경화면(Wallpaper Engine)판과 1920×480 바 모니터판(뒤로 미룸)이다. 계측기에는 GET만 보내고, 계측기 코드·DB·설정·토큰 파일은 읽지 않는다.
+이 PC에서 도는 사용량 계측기 다섯 곳의 출구를 읽어 한 화면에 모은다. 화면은 배경화면(Wallpaper Engine)판과 1920×480 바 모니터판(뒤로 미룸)이다. 계측기에는 GET만 보내고, 계측기 코드·DB·설정·토큰 파일은 읽지 않는다. 꺼진 계측기는 설정에 적은 명령으로 다시 띄운다.
 
-## 전제: 계측기 네 곳
+## 전제: 계측기 다섯 곳
 
 허브는 아래 출구를 읽는다. 꺼져 있는 계측기는 화면에 「끊김」으로 나온다.
 
@@ -10,19 +10,34 @@
 |---|---|---|
 | Claude | `127.0.0.1:4318` | `pythonw -m usage_monitor run` (`../usage-monitor`) |
 | Codex | `127.0.0.1:8766` | `.\.venv\Scripts\python.exe -m usage_monitor_codex serve` (`../usage_monitor_codex`) |
+| GHCP | `127.0.0.1:8767` | `pythonw -m usage_monitor_ghcp serve` (`../usage_monitor_ghcp`) |
 | Kimi | `127.0.0.1:8765` | `pythonw -m usage_monitor_kimi tray` (`../usage_monitor_kimi`). 쿼터는 Kimi Code 앱이 떠 있을 때만 갱신된다 |
 | Azure SQL | `127.0.0.1:4328` | `pythonw run.pyw` (`../azsql-meter`). `az login`이 필요하다 |
 
-2026-10-25 기준 알려진 상태:
+2026-10-27 기준 알려진 상태:
 
-- `azsql-meter`의 로그인 자동 실행(HKCU Run `AzSqlMeter`)이 없다. 재부팅 뒤 손으로 띄우지 않으면 Azure SQL이 「끊김」이다. 되살리려면 `../azsql-meter`에서 `python -m azsql_meter autostart on`
-- `usage-monitor` 수신기가 4318에서 연결을 받지 못하는 문제가 있다(accept 실패, WinError 64). 수정은 `usage-monitor`의 별도 브랜치에 있다. 반영 전에는 Claude가 「끊김」이다
+- 로그인 자동 실행(HKCU Run)은 Claude(`UsageMonitor`)·Kimi(`usage-monitor-kimi`)·Azure SQL(`AzSqlMeter`)에만 있다. Codex·GHCP는 허브가 다시 띄운다(아래 절)
+- (2026-10-25) `usage-monitor` 수신기가 4318에서 연결을 받지 못하는 문제가 있다(accept 실패, WinError 64). 수정은 `usage-monitor`의 별도 브랜치에 있다. 반영 전에는 Claude가 「끊김」이다
+
+## 꺼진 계측기 다시 띄우기
+
+`config.toml`에 `[sources.<이름>.launch]`(`command`·`cwd`)가 있는 출처는, 꺼지면 허브가 그 명령으로 다시 띄운다. 예시는 `config.example.toml`에 있다. 조건과 상한은 스펙 §11이다.
+
+- 「끊김」이 60초 이어지고, 허브가 뜬 지 120초가 지났고, 출구 포트가 비어 있을 때 띄운다. 「연결됨 · 유휴」는 띄우지 않는다
+- 띄운 뒤 90초 안에 살아나지 않으면 실패 1회다. 300초 뒤 다시 시도하고, 연달아 3번 실패하면 멈춘다. 계측기가 다른 이유로 살아나면 횟수를 0으로 되돌린다
+- 허브는 계측기를 띄우기만 한다. 끝내거나 재시작하지 않는다. 허브가 꺼져도 계측기는 계속 돈다
+- 화면에는 끊긴 출처에 「다시 띄우는 중」·「다시 띄우기 멈춤」·「포트 사용 중」을 덧붙인다
+- 실행 로그는 `%LOCALAPPDATA%\meter-hub\launch\<출처>-<시각>.log`(출처마다 최근 5개), 띄운 기록은 `hub.log`
+- Azure SQL은 `az login` 자격을 쓰므로 띄우지 않는다
+- 계측기를 꺼 두려면 그 출처의 `launch`에 `enabled = false`를 넣고 허브를 다시 띄운다. 트레이 메뉴로 끝내기만 하면 허브가 다시 띄운다
+- 허브 전체에서 끄려면 `[launch] enabled = false` 또는 `serve --no-launch`
 
 ## 실행
 
 ```
 python -m meter_hub serve                         # 127.0.0.1:4340, ./config.toml(없으면 기본값)
 python -m meter_hub serve --fixtures tests/fixtures --port 4341   # 계측기 없이 고정 데이터로
+python -m meter_hub serve --no-launch --port 4341               # 꺼진 계측기를 띄우지 않는 개발용 허브
 ```
 
 - 화면: `http://127.0.0.1:4340/?layout=a|b|c`

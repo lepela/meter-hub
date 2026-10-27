@@ -67,5 +67,17 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.server.server_address[0], "127.0.0.1")
 
 
+class SingleHubTest(unittest.TestCase):
+    def test_second_hub_on_same_port_is_refused(self):
+        """Windows에서 SO_REUSEADDR을 쓰면 둘째 허브도 같은 포트를 잡아 Supervisor가 둘 돈다(M6 리뷰 #1, 실측)."""
+        hub = Hub(load_config(None), {})
+        first = make_server(hub, 0)
+        try:
+            with self.assertRaises(OSError):
+                make_server(hub, first.server_address[1]).server_close()
+        finally:
+            first.server_close()
+
+
 if __name__ == "__main__":
     unittest.main()

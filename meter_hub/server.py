@@ -7,6 +7,7 @@ GET /api/state    현재 상태 JSON
 GET /stream       SSE. 연결 즉시 상태 한 번, 이후 변경마다, 변경이 없어도 5초마다
 """
 import json
+import os
 import queue
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -84,6 +85,9 @@ class _Handler(BaseHTTPRequestHandler):
 
 class HubServer(ThreadingHTTPServer):
     daemon_threads = True
+    # Windows의 SO_REUSEADDR은 이미 듣고 있는 포트에도 bind를 허락한다. 그러면 허브가 둘 뜨고 다시 띄우기도 둘 돈다.
+    # Windows에서는 끈다. 닫힌 연결의 TIME_WAIT는 Windows에서 bind를 막지 않는다
+    allow_reuse_address = os.name != "nt"
 
     def __init__(self, hub: Hub, port: int):
         super().__init__(("127.0.0.1", port), _Handler)

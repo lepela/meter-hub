@@ -1,10 +1,11 @@
-"""명령: serve [--config PATH] [--fixtures DIR] [--port N] · autostart on|off|status · install-wallpaper [--we-dir]"""
+"""명령: serve [--config PATH] [--fixtures DIR] [--port N] [--no-launch] · autostart on|off|status · install-wallpaper [--we-dir]"""
 import argparse
 import json
 import sys
 from pathlib import Path
 
 from .config import Config, load_config
+from .launcher import Supervisor
 from .runner import FixtureRunner, SourceRunner
 from .server import make_server
 from .state import Hub
@@ -26,14 +27,29 @@ def build_hub(config: Config, fixtures: Path | None) -> Hub:
     return hub
 
 
+def build_supervisor(config: Config, hub: Hub, no_launch: bool, fixtures: Path | None) -> Supervisor | None:
+    """꺼진 계측기를 다시 띄울 Supervisor. 고정 데이터·--no-launch·[launch] enabled = false면 만들지 않는다."""
+    if fixtures is not None or no_launch or not config.launch.enabled:
+        return None
+    return Supervisor(config, hub.runners)
+
+
 def _serve(args) -> int:
     config = load_config(Path(args.config) if args.config else Path("config.toml"))
     if args.port:
         config.port = args.port
-    hub = build_hub(config, Path(args.fixtures) if args.fixtures else None)
-    server = make_server(hub, config.port)
+    for warning in config.warnings:
+        print(f"meter-hub 설정: {warning}", flush=True)
+    fixtures = Path(args.fixtures) if args.fixtures else None
+    hub = build_hub(config, fixtures)
+    server = make_server(hub, config.port)    # 포트를 잡은 허브만 다시 띄우기를 한다
     for runner in hub.runners.values():
         runner.start()
+    supervisor = build_supervisor(config, hub, args.no_launch, fixtures)
+    hub.supervisor = supervisor
+    if supervisor is not None:
+        supervisor.start()
+        print(f"meter-hub: 다시 띄우기 대상 {', '.join(supervisor.sources) or '없음'}", flush=True)
     mode = f"고정 데이터 {args.fixtures}" if args.fixtures else "계측기 출구"
     print(f"meter-hub: http://127.0.0.1:{config.port}/ ({mode})", flush=True)
     try:
@@ -41,6 +57,8 @@ def _serve(args) -> int:
     except KeyboardInterrupt:
         pass
     finally:
+        if supervisor is not None:
+            supervisor.stop()
         for runner in hub.runners.values():
             runner.stop()
         server.server_close()
@@ -87,6 +105,7 @@ def main(argv: list[str] | None = None) -> int:
     serve.add_argument("--config", help="설정 파일 (기본: ./config.toml, 없으면 기본값)")
     serve.add_argument("--fixtures", help="계측기 대신 이 폴더의 고정 데이터를 쓴다")
     serve.add_argument("--port", type=int)
+    serve.add_argument("--no-launch", action="store_true", help="꺼진 계측기를 다시 띄우지 않는다")
     auto = commands.add_parser("autostart", help="로그인 시 허브 서버 자동 실행(HKCU Run 값 meter-hub)")
     auto.add_argument("action", choices=["on", "off", "status"])
     inst = commands.add_parser("install-wallpaper", help="Wallpaper Engine 껍데기를 Wallpaper Engine 폴더로 복사한다")
