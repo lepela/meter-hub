@@ -245,6 +245,12 @@
     fill(state) {
       const src = state.sources || {};
       MH.kpis($("kpis"), state);
+      // 다섯째 카드(오늘 캐시 비중)는 W에만 있다. 값은 글자로 넣는다
+      const [title, value, sub, warn] = MH.cacheShareItem(state.today || {});
+      const card = MH.node("div", "kpi share", null, $("kpis"));
+      MH.node("span", "title", title, card);
+      MH.node("span", "value", value, card);
+      MH.node("span", "sub" + (warn ? " warn" : ""), sub, card);
       $("clock").textContent = MH.fmtClock(state.now);
       const status = $("status");
       status.textContent = "";

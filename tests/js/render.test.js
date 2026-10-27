@@ -127,3 +127,19 @@ test("오늘 합계 카드: 빠진 출처가 있으면 경고 문구가 먼저",
     today: { by_source: {}, tokens: 0, requests: 0, cost_usd: null, missing: ["kimi"], stale: [] } });
   assert.deepEqual([items[1][2], items[1][3]], ["빠짐: Kimi", true]);
 });
+
+test("오늘 캐시 비중: 도구를 합친 값과 도구별 값(값 있는 도구만, 출처 순서)", () => {
+  const by_source = { codex: { input: 3_040_000, output: 370_000, cache_read: 28_500_000, cache_write: 0 },
+                      claude: { input: 350_000, output: 1_600_000, cache_read: 629_900_000, cache_write: 10_500_000 },
+                      kimi: { input: 0, output: 0, cache_read: 0, cache_write: 0 } };
+  const [title, value, sub, warn] = MH.cacheShareItem({ by_source, missing: [], stale: [] });
+  assert.equal(title, "오늘 캐시 비중");
+  assert.equal(value, "99.2%");
+  assert.equal(sub, "Claude 99.7% · Codex 89.3%");
+  assert.equal(warn, false);
+});
+
+test("오늘 캐시 비중: 값이 없으면 「—」, 빠진 출처가 있으면 경고가 먼저", () => {
+  assert.deepEqual([...MH.cacheShareItem({ by_source: {}, missing: [], stale: [] })].slice(1), ["—", "값 없음", false]);
+  assert.deepEqual([...MH.cacheShareItem({ by_source: {}, missing: ["ghcp"], stale: [] })].slice(2), ["빠짐: GHCP", true]);
+});
