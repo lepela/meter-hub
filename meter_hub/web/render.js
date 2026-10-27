@@ -185,6 +185,12 @@
     return notes.length ? [notes.join(" · "), true] : [base, false];
   }
 
+  // 오늘 캐시 포함 합계(입력 + 출력 + 캐시 읽기 + 캐시 쓰기). 큰 숫자는 캐시 제외이고 이 값은 보조 문구에만 쓴다(스펙 §5)
+  function todayWithCache(t) {
+    return Object.values(t.by_source || {}).reduce((sum, v) =>
+      sum + ["input", "output", "cache_read", "cache_write"].reduce((a, k) => a + (v[k] || 0), 0), 0);
+  }
+
   // 숫자 4개: [제목, 값, 보조 문구, 경고 여부]. A안 카드와 B안 칩이 함께 쓴다
   function kpiItems(state) {
     const t = state.today || {};
@@ -193,7 +199,7 @@
     return [
       ["지금 분당 토큰", fmtTokens(state.rate_now),
        ...(rateDown.length ? [`끊김: ${names(rateDown)}`, true] : ["5분 평균 · 캐시 제외", false])],
-      ["오늘 합계", fmtTokens(t.tokens), ...partialNote(t, "캐시 제외")],
+      ["오늘 합계", fmtTokens(t.tokens), ...partialNote(t, `캐시 제외 · 포함 ${fmtTokens(todayWithCache(t))}`)],
       ["API 환산", t.cost_usd == null ? "—" : "$" + t.cost_usd.toFixed(2),
        ...(claudeMissing ? ["Claude 값 없음", true] : claudeStale ? ["끊기기 전 값", true] : ["Claude만 · 정가 추정", false])],
       ["오늘 요청 수", (t.requests ?? 0).toLocaleString("en-US"), ...partialNote(t, "도구 4곳 합계")],

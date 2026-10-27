@@ -90,6 +90,17 @@ test("값 없는 ?layout도 순환을 막고 a로 본다. 이름이 비슷한 �
   assert.equal(pick("?layouts=b", "a", 0, 0), "a");
 });
 
+test("오늘 막대 끝 숫자: 캐시 포함 전체와 캐시 제외를 함께 쓴다", () => {
+  const { window: w, document } = load(["render.js", "layouts.js"]);
+  w.MH.layouts.w.fill({ now: NOW, started_at: NOW - 600, sources: { claude: { state: "ok" } },
+    minutes: { start_ts: NOW - 10800, bin_seconds: 60, series: {} }, rate_now: 0, rate_down: [],
+    today: { by_source: { claude: { input: 1_000_000, output: 800_000, cache_read: 547_400_000, cache_write: 10_000_000 } },
+             tokens: 1_800_000, requests: 1, cost_usd: 1, missing: [], stale: [] },
+    kimi_requests: null, limits: [], limits_all: [] });
+  const text = document.getElementById("bars").textContent;
+  assert.ok(text.includes("559.2M 전체 · 1.8M 캐시 제외"), text);
+});
+
 // ── W 배치(배경화면 전용, 스펙 §10) ──
 
 test("계측기 상태 칸: 출처 순서, 연결 문구, 다시 띄우기 문구", () => {

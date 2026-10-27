@@ -89,7 +89,7 @@ svg .grid { stroke: var(--border); stroke-width: 1; }
 .types { display: flex; gap: 14px; font-size: 13px; color: #b5bac4; }
 .swatch { display: inline-block; width: 14px; height: 10px; background: #b5bac4; border-radius: 2px; margin-right: 6px; }
 #bars { flex: 1; display: flex; flex-direction: column; justify-content: space-around; min-height: 0; }
-.bar-row { display: grid; grid-template-columns: 110px 1fr 160px; align-items: center; gap: 12px; font-size: 15px; }
+.bar-row { display: grid; grid-template-columns: 110px 1fr 250px; align-items: center; gap: 12px; font-size: 15px; }
 .bar-row.down { opacity: .45; }
 .lane { height: 26px; background: var(--track); border-radius: 4px; overflow: hidden; display: block; }
 .bar { display: flex; height: 100%; }

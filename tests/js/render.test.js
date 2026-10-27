@@ -109,3 +109,21 @@ test("launch가 waiting·off이거나 없으면 마지막 갱신 시각을 쓴�
 test("연결된 출처에는 다시 띄우기 문구를 붙이지 않는다", () => {
   assert.ok(!downRow({ state: "starting" }, "ok").includes("다시 띄우는"));
 });
+
+test("오늘 합계 카드: 큰 숫자는 캐시 제외, 보조 문구에 캐시 포함 합계", () => {
+  const by_source = { claude: { input: 1_000_000, output: 800_000, cache_read: 547_400_000, cache_write: 10_000_000 },
+                      codex: { input: 2_000_000, output: 900_000, cache_read: 24_100_000, cache_write: 0 } };
+  const items = MH.kpiItems({ rate_now: 0, rate_down: [],
+    today: { by_source, tokens: 4_700_000, requests: 1, cost_usd: 1, missing: [], stale: [] } });
+  const [title, value, sub, warn] = items[1];
+  assert.equal(title, "오늘 합계");
+  assert.equal(value, "4.7M");
+  assert.equal(sub, "캐시 제외 · 포함 586.2M");
+  assert.equal(warn, false);
+});
+
+test("오늘 합계 카드: 빠진 출처가 있으면 경고 문구가 먼저", () => {
+  const items = MH.kpiItems({ rate_now: 0, rate_down: [],
+    today: { by_source: {}, tokens: 0, requests: 0, cost_usd: null, missing: ["kimi"], stale: [] } });
+  assert.deepEqual([items[1][2], items[1][3]], ["빠짐: Kimi", true]);
+});
