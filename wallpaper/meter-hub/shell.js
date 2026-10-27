@@ -19,10 +19,13 @@
     return next;
   }
 
-  window.MHShell = { wallUrl, applyProps };
+  // 배치 기본값은 W(배경화면 전체). 크기·위치는 A·B·C에서만 쓴다
+  const DEFAULTS = { scale: 90, pos: "bc", layout: "w", base: "http://127.0.0.1:4340" };
+
+  window.MHShell = { wallUrl, applyProps, DEFAULTS };
   if (typeof fetch === "undefined") return;          // 시험 환경
 
-  let current = { scale: 90, pos: "bc", layout: "a", base: "http://127.0.0.1:4340" };
+  let current = Object.assign({}, DEFAULTS);
   let timer = null;
   const wait = document.getElementById("wait");
   const two = n => String(n).padStart(2, "0");

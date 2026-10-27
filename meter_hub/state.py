@@ -14,6 +14,7 @@ RATE_MINUTES = 5
 NOTIFY_MIN_INTERVAL = 1.0
 
 
+SOURCE_ORDER = ("claude", "codex", "kimi", "ghcp", "azsql")   # W 배치 한도 전체의 출처 순서
 SOURCE_NAMES = {"claude": "Claude", "codex": "Codex", "kimi": "Kimi", "ghcp": "GHCP", "azsql": "Azure SQL"}
 
 
@@ -46,13 +47,28 @@ def _limit_rows(keys: list[str], limits_by_key: dict, sources: dict) -> list[dic
     return rows
 
 
+def _all_limit_rows(limits_by_source: dict, sources: dict) -> list[dict]:
+    """W 배치용 한도 전체. 출처 순서대로, 출처 안은 계측기가 낸 순서. 설정 목록을 따르지 않는다.
+
+    값을 한 번도 받지 못한 채 끊긴 출처는 어떤 창을 내는지 모르므로 자리표시 줄 하나만 둔다.
+    """
+    rows = []
+    for name in sorted(sources, key=lambda n: SOURCE_ORDER.index(n) if n in SOURCE_ORDER else len(SOURCE_ORDER)):
+        if limits_by_source.get(name):
+            rows.extend(limits_by_source[name])
+        elif sources[name]["state"] == "down" and sources[name]["observed_at"] is None:
+            rows.append({"key": f"{name}:", "label": SOURCE_NAMES.get(name, name), "used_pct": None,
+                         "resets_at": None, "observed_at": None, "source_state": "down", "reset_passed": False})
+    return rows
+
+
 def build_state(runners: dict, buffers: dict, config: Config, now: float, started_at: float,
                 launch_status=None) -> dict:
     """launch_status(name) -> dict: 출처별 다시 띄우기 상태(launcher.Supervisor.status). 없으면 모두 off."""
     disabled = {s.name for s in config.sources if not s.enabled}
     active = {name: r for name, r in runners.items() if name not in disabled}
 
-    sources, limits_by_key, today_by_source = {}, {}, {}
+    sources, limits_by_key, limits_by_source, today_by_source = {}, {}, {}, {}
     cost = kimi_requests = None
     midnight = local_midnight(now)
     for name, runner in active.items():
@@ -64,8 +80,9 @@ def build_state(runners: dict, buffers: dict, config: Config, now: float, starte
         if reading is None:
             continue
         for limit in reading.limits:
-            limits_by_key[limit.key] = {**asdict(limit), "source_state": status.state,
-                                        "reset_passed": limit.reset_passed(now)}
+            row = {**asdict(limit), "source_state": status.state, "reset_passed": limit.reset_passed(now)}
+            limits_by_key[limit.key] = row
+            limits_by_source.setdefault(name, []).append(row)
         # 출처가 끊긴 채 자정을 넘기면 마지막 값은 어제 합계다. 오늘 합계에서 뺀다
         if reading.today is not None and (reading.today_since is None or reading.today_since >= midnight):
             today_by_source[name] = asdict(reading.today)
@@ -94,6 +111,7 @@ def build_state(runners: dict, buffers: dict, config: Config, now: float, starte
         "layout": {"default": config.layout_default, "rotate_seconds": config.rotate_seconds},
         "sources": sources,
         "limits": _limit_rows(config.limits, limits_by_key, sources),
+        "limits_all": _all_limit_rows(limits_by_source, sources),
         "minutes": {"start_ts": start_ts, "bin_seconds": 60, "series": series},
         "rate_now": rate_now,
         "rate_down": rate_down,

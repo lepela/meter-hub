@@ -74,6 +74,40 @@
     $("kimi-tag").textContent = kimiState === "down" ? "끊김" : "";
   }
 
+  // 오늘 토큰 도구×종류 막대. C안과 W가 함께 쓴다
+  function fillBars(state) {
+    const t = state.today || {};
+    const types = $("types");
+    types.textContent = "";
+    for (const k of TYPES) {
+      const item = MH.node("span", "item", null, types);
+      const sw = MH.node("span", "swatch", null, item);
+      sw.style.opacity = TYPE_ALPHA[k];
+      MH.node("span", null, TYPE_NAMES[k], item);
+    }
+    const box = $("bars");
+    box.textContent = "";
+    const down = state.sources || {};
+    for (const r of typeBars(t.by_source)) {
+      const row = MH.node("div", "bar-row" + ((down[r.source] || {}).state === "down" ? " down" : ""), null, box);
+      const name = MH.node("span", "name", null, row);
+      MH.node("span", `dot c-${r.source}`, null, name);
+      MH.node("span", null, MH.NAMES[r.source] || r.source, name);
+      const lane = MH.node("span", "lane", null, row);
+      const bar = MH.node("span", "bar", null, lane);
+      bar.style.width = r.width + "%";
+      for (const p of r.parts) {
+        const seg = MH.node("span", `seg c-${r.source}`, null, bar);
+        seg.style.width = p.share + "%";
+        seg.style.opacity = TYPE_ALPHA[p.type];
+      }
+      MH.node("span", "num", `${MH.fmtTokens(r.uncached)} 캐시 제외`, row);
+    }
+    const foot = $("bars-foot");
+    const missing = (t.missing || []).filter(k => MH.NAMES[k]).map(k => MH.NAMES[k]);
+    foot.textContent = missing.length ? `빠짐: ${missing.join(", ")}` : "";
+  }
+
   const FLOW = `
     <svg class="area" id="area"></svg>
     <div class="strip-head"><span class="title">Kimi 요청 수 · 10분 · 최근 5시간</span><span class="tag" id="kimi-tag"></span></div>
@@ -152,48 +186,93 @@
       </section>
       ${LIMITS}`,
     fill(state) {
-      const t = state.today || {};
       $("rate-big").textContent = MH.kpiItems(state)[0][1];
       const [summary, warn] = rateSummary(state);
       const sub = $("rate-sub");
       sub.textContent = summary;
       sub.className = "sub" + (warn ? " warn" : "");
       drawFlow(state, 60, []);
-      const types = $("types");
-      types.textContent = "";
-      for (const k of TYPES) {
-        const item = MH.node("span", "item", null, types);
-        const sw = MH.node("span", "swatch", null, item);
-        sw.style.opacity = TYPE_ALPHA[k];
-        MH.node("span", null, TYPE_NAMES[k], item);
-      }
-      const box = $("bars");
-      box.textContent = "";
-      const down = state.sources || {};
-      for (const r of typeBars(t.by_source)) {
-        const row = MH.node("div", "bar-row" + ((down[r.source] || {}).state === "down" ? " down" : ""), null, box);
-        const name = MH.node("span", "name", null, row);
-        MH.node("span", `dot c-${r.source}`, null, name);
-        MH.node("span", null, MH.NAMES[r.source] || r.source, name);
-        const lane = MH.node("span", "lane", null, row);
-        const bar = MH.node("span", "bar", null, lane);
-        bar.style.width = r.width + "%";
-        for (const p of r.parts) {
-          const seg = MH.node("span", `seg c-${r.source}`, null, bar);
-          seg.style.width = p.share + "%";
-          seg.style.opacity = TYPE_ALPHA[p.type];
-        }
-        MH.node("span", "num", `${MH.fmtTokens(r.uncached)} 캐시 제외`, row);
-      }
-      const foot = $("bars-foot");
-      const missing = (t.missing || []).filter(k => MH.NAMES[k]).map(k => MH.NAMES[k]);
-      foot.textContent = missing.length ? `빠짐: ${missing.join(", ")}` : "";
+      fillBars(state);
       MH.limitList($("limits"), state.limits || [], state.now, state.sources || {});
+    },
+  };
+
+  // ── W 배치(배경화면 전용, 스펙 §10). 1920×1200 무대 ──
+  const STATUS_ORDER = ["claude", "codex", "kimi", "ghcp", "azsql"];
+  const STATE_TEXT = { ok: "연결됨", idle: "연결됨 · 유휴", down: "끊김" };
+  const LAUNCH_TEXT = { waiting: "꺼지면 다시 띄움", off: "허브가 띄우지 않음", starting: "다시 띄우는 중",
+                        stopped: "다시 띄우기 멈춤", port_busy: "포트 사용 중" };
+  const W_LIMIT_ROWS = 16;
+
+  // 계측기 상태 칸. 상태(sources)에 없는 출처는 설정에서 끈 것이다. 칸을 두지 않는다
+  function statusCells(sources) {
+    return STATUS_ORDER.filter(k => sources && sources[k]).map(k => {
+      const s = sources[k];
+      return { source: k, name: MH.NAMES[k] || k, state: s.state, stateText: STATE_TEXT[s.state] || "",
+               launchText: LAUNCH_TEXT[(s.launch || {}).state] || LAUNCH_TEXT.off };
+    });
+  }
+
+  // 패널에 max줄까지. 넘으면 max-1줄과 남은 개수(「외 n개」 줄 자리)
+  function capRows(rows, max = W_LIMIT_ROWS) {
+    if (rows.length <= max) return { rows, more: 0 };
+    return { rows: rows.slice(0, max - 1), more: rows.length - (max - 1) };
+  }
+
+  const w = {
+    skeleton: `
+      <section class="kpis" id="kpis"></section>
+      <section class="panel status">
+        <header class="panel-head"><span class="title">계측기</span><span class="title" id="clock"></span></header>
+        <div id="status"></div>
+      </section>
+      <section class="panel flow">
+        <header class="panel-head">
+          <span class="title">분당 토큰 · 최근 3시간 · 캐시 제외 <span class="since" id="since"></span></span>
+          <span class="legend" id="legend"></span>
+        </header>
+        ${FLOW}
+      </section>
+      <section class="panel limits">
+        <header class="panel-head"><span class="title">한도</span><span class="title">리셋까지</span></header>
+        <div id="limits"></div>
+      </section>
+      <section class="panel bars">
+        <header class="panel-head"><span class="title">오늘 토큰 · 도구별 · 종류별 · 캐시 포함</span><span class="types" id="types"></span></header>
+        <div id="bars"></div>
+        <div class="bars-foot" id="bars-foot"></div>
+      </section>`,
+    fill(state) {
+      const src = state.sources || {};
+      MH.kpis($("kpis"), state);
+      $("clock").textContent = MH.fmtClock(state.now);
+      const status = $("status");
+      status.textContent = "";
+      for (const c of statusCells(src)) {
+        const cell = MH.node("div", "st", null, status);
+        const name = MH.node("span", "name", null, cell);
+        MH.node("span", `dot c-${c.source}`, null, name);
+        MH.node("span", null, c.name, name);
+        MH.node("span", "state " + (c.state === "ok" ? "ok" : c.state === "down" ? "warn" : ""), c.stateText, cell);
+        MH.node("span", "launch", c.launchText, cell);
+      }
+      MH.legend($("legend"), stackedOf(state), src);
+      const n = (state.minutes.series.claude || state.minutes.series.codex || []).length || 180;
+      drawFlow(state, n, [[0, "-3시간"], [60, "-2시간"], [120, "-1시간"], [n - 1, "지금"]]);
+      drawKimi(state);
+      $("since").textContent = state.started_at > state.minutes.start_ts ? `· 허브 시작 ${MH.fmtClock(state.started_at)} 이후` : "";
+      fillBars(state);
+      const capped = capRows(state.limits_all || []);
+      const box = $("limits");
+      MH.limitList(box, capped.rows, state.now, src);
+      if (capped.more) MH.node("div", "lim-more", `외 ${capped.more}개`, box);
     },
   };
 
   MH.groupLimits = groupLimits;
   MH.rateSummary = rateSummary;
   MH.typeBars = typeBars;
-  MH.layouts = { a, b, c };
+  MH.statusCells = statusCells;
+  MH.capRows = capRows;
+  MH.layouts = { a, b, c, w };
 })();

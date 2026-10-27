@@ -5,7 +5,7 @@
 		"properties": {
 			"scale": {
 				"order": 100,
-				"text": "크기 (화면 폭 대비 %)",
+				"text": "크기 (화면 폭 대비 %, A·B·C에서만)",
 				"type": "slider",
 				"min": 30,
 				"max": 100,
@@ -14,7 +14,7 @@
 			},
 			"position": {
 				"order": 101,
-				"text": "위치",
+				"text": "위치 (A·B·C에서만)",
 				"type": "combo",
 				"value": "bc",
 				"options": [
@@ -33,11 +33,12 @@
 				"order": 102,
 				"text": "배치",
 				"type": "combo",
-				"value": "a",
+				"value": "w",
 				"options": [
 					{ "label": "A · 숫자·흐름·한도", "value": "a" },
 					{ "label": "B · 타임라인 우선", "value": "b" },
-					{ "label": "C · 도구별 분해", "value": "c" }
+					{ "label": "C · 도구별 분해", "value": "c" },
+					{ "label": "W · 배경화면 전체", "value": "w" }
 				]
 			},
 			"huburl": {

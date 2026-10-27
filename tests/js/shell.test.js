@@ -21,3 +21,8 @@ test("Wallpaper Engine 설정 값은 .value로 온다", () => {
   assert.deepEqual(JSON.parse(JSON.stringify(props)),
                    { scale: 70, pos: "tr", layout: "b", base: "http://127.0.0.1:4999/" });
 });
+
+test("껍데기 기본 배치는 W(배경화면 전체)", () => {
+  assert.equal(S.DEFAULTS.layout, "w");
+  assert.equal(S.wallUrl(S.DEFAULTS.base, S.DEFAULTS), "http://127.0.0.1:4340/wall?scale=90&pos=bc&layout=w");
+});

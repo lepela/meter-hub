@@ -89,3 +89,65 @@ test("값 없는 ?layout도 순환을 막고 a로 본다. 이름이 비슷한 �
   assert.equal(pick("?x=1&layout=c", "a", 0, 0), "c");
   assert.equal(pick("?layouts=b", "a", 0, 0), "a");
 });
+
+// ── W 배치(배경화면 전용, 스펙 §10) ──
+
+test("계측기 상태 칸: 출처 순서, 연결 문구, 다시 띄우기 문구", () => {
+  const cells = MH.statusCells({ kimi: { state: "idle", launch: { state: "waiting" } },
+                                 azsql: { state: "ok", launch: { state: "off" } },
+                                 codex: { state: "down", launch: { state: "starting" } },
+                                 ghcp: { state: "ok" } });
+  assert.deepEqual(plain(cells.map(c => [c.source, c.stateText, c.launchText])),
+                   [["codex", "끊김", "다시 띄우는 중"], ["kimi", "연결됨 · 유휴", "꺼지면 다시 띄움"],
+                    ["ghcp", "연결됨", "허브가 띄우지 않음"], ["azsql", "연결됨", "허브가 띄우지 않음"]]);
+  const more = MH.statusCells({ claude: { state: "down", launch: { state: "stopped" } },
+                                codex: { state: "down", launch: { state: "port_busy" } } });
+  assert.deepEqual(plain(more.map(c => c.launchText)), ["다시 띄우기 멈춤", "포트 사용 중"]);
+});
+
+test("16줄을 넘으면 15줄과 「외 n개」", () => {
+  const rows = n => Array.from({ length: n }, (_, i) => i);
+  const over = MH.capRows(rows(18));
+  assert.equal(over.rows.length, 15);
+  assert.equal(over.more, 3);
+  const fit = MH.capRows(rows(16));
+  assert.equal(fit.rows.length, 16);
+  assert.equal(fit.more, 0);
+});
+
+function wState(extra = {}) {
+  return { now: NOW, started_at: NOW - 600, layout: { default: "a", rotate_seconds: 0 },
+           sources: { claude: { state: "ok", launch: { state: "waiting" } }, kimi: { state: "idle", launch: { state: "off" } } },
+           minutes: { start_ts: NOW - 180 * 60, bin_seconds: 60, series: { claude: Array(180).fill(1) } },
+           rate_now: 1, rate_down: [],
+           today: { by_source: {}, tokens: 0, requests: 0, cost_usd: null, missing: [], stale: [] },
+           kimi_requests: null,
+           limits: [lim("claude:5h", "설정 목록에만", 10)],
+           limits_all: [lim("claude:7d", "전체 목록에만", 20)], ...extra };
+}
+
+test("W는 limits가 아니라 limits_all로 한도를 그린다", () => {
+  const { window: w, document } = load(["render.js", "layouts.js"]);
+  w.MH.layouts.w.fill(wState());
+  const text = document.getElementById("limits").textContent;
+  assert.ok(text.includes("전체 목록에만"), text);
+  assert.ok(!text.includes("설정 목록에만"), text);
+  assert.ok(document.getElementById("status").textContent.includes("꺼지면 다시 띄움"));
+});
+
+test("W 한도가 16줄을 넘으면 「외 n개」를 쓴다", () => {
+  const { window: w, document } = load(["render.js", "layouts.js"]);
+  const many = Array.from({ length: 18 }, (_, i) => lim(`azsql:db${i}`, `DB ${i}`, i));
+  w.MH.layouts.w.fill(wState({ limits_all: many }));
+  const text = document.getElementById("limits").textContent;
+  assert.ok(text.includes("DB 14") && !text.includes("DB 15"), text);
+  assert.ok(text.includes("외 3개"), text);
+});
+
+test("limits_all이 없는 옛 상태도 W가 그린다(한도 칸은 빈다)", () => {
+  const { window: w, document } = load(["render.js", "layouts.js"]);
+  const s = wState();
+  delete s.limits_all;
+  w.MH.layouts.w.fill(s);
+  assert.equal(document.getElementById("limits").textContent, "");
+});

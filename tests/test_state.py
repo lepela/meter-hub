@@ -159,6 +159,34 @@ class BuildStateTest(unittest.TestCase):
         s = self.build({"codex": FakeRunner(None, state="idle")})
         self.assertEqual((s["limits"], s["sources"]["codex"]["observed_at"], s["kimi_requests"]), ([], None, None))
 
+    def test_limits_all_lists_every_window_in_source_order(self):
+        runners = {"kimi": FakeRunner(Reading("kimi", limits=[lim("kimi:monthCode"), lim("kimi:limit5h")])),
+                   "codex": FakeRunner(Reading("codex", limits=[lim("codex:primary")])),
+                   "claude": FakeRunner(Reading("claude", limits=[lim("claude:5h"), lim("claude:7d:fable"),
+                                                                  lim("claude:7d")]))}
+        s = self.build(runners)
+        self.assertEqual([l["key"] for l in s["limits_all"]],
+                         ["claude:5h", "claude:7d:fable", "claude:7d", "codex:primary", "kimi:monthCode", "kimi:limit5h"])
+        self.assertEqual(s["limits_all"][0]["source_state"], "ok")
+
+    def test_limits_all_ignores_config_list(self):
+        runners = {"claude": FakeRunner(Reading("claude", limits=[lim("claude:5h"), lim("claude:7d")]))}
+        s = self.build(runners, cfg=config(["claude:5h"]))
+        self.assertEqual([l["key"] for l in s["limits"]], ["claude:5h"])
+        self.assertEqual([l["key"] for l in s["limits_all"]], ["claude:5h", "claude:7d"])
+
+    def test_limits_all_placeholder_for_down_source_without_reading(self):
+        s = self.build({"kimi": FakeRunner(None, state="down")})
+        self.assertEqual(s["limits_all"], [{"key": "kimi:", "label": "Kimi", "used_pct": None, "resets_at": None,
+                                            "observed_at": None, "source_state": "down", "reset_passed": False}])
+
+    def test_limits_all_skips_disabled_and_idle_without_reading(self):
+        cfg = config()
+        next(x for x in cfg.sources if x.name == "codex").enabled = False
+        runners = {"codex": FakeRunner(Reading("codex", limits=[lim("codex:primary")])),
+                   "kimi": FakeRunner(None, state="idle")}
+        self.assertEqual(self.build(runners, cfg=cfg)["limits_all"], [])
+
     def test_sources_carry_launch_status(self):
         runners = {"claude": FakeRunner(None, state="down")}
         launch = {"state": "starting", "attempts": 0, "last_launch_at": NOW - 5, "last_error": None}
