@@ -91,6 +91,17 @@ def _launch_spec(name: str, table: dict | None, warnings: list[str]) -> LaunchSp
     return LaunchSpec(list(command), cwd, enabled)
 
 
+def _seconds(value) -> float | None:
+    """0 이상의 유한한 초. 불리언·문자열·inf·nan·float로 바꿀 수 없는 큰 정수는 None."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    try:
+        value = float(value)
+    except OverflowError:
+        return None
+    return value if math.isfinite(value) and value >= 0 else None
+
+
 def _launch_settings(table, warnings: list[str]) -> LaunchSettings:
     """[launch]를 읽는다. 형식이 틀린 칸은 경고를 남기고, enabled는 끄고 나머지는 기본값을 쓴다."""
     d = LaunchSettings()
@@ -107,11 +118,12 @@ def _launch_settings(table, warnings: list[str]) -> LaunchSettings:
         log_dir = ""
     numbers = {}
     for key in ("startup_grace_seconds", "down_for_seconds", "start_timeout_seconds", "retry_seconds"):
-        value, default = table.get(key, getattr(d, key)), getattr(d, key)
-        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0:
+        default = getattr(d, key)
+        value = _seconds(table.get(key, default))
+        if value is None:
             warnings.append(f"launch.{key}는 0 이상의 유한한 숫자여야 합니다. 기본값 {default:g}를 씁니다")
             value = default
-        numbers[key] = float(value)
+        numbers[key] = value
     attempts = table.get("max_attempts", d.max_attempts)
     if isinstance(attempts, bool) or not isinstance(attempts, int) or attempts < 0:
         warnings.append(f"launch.max_attempts는 0 이상의 정수여야 합니다. 기본값 {d.max_attempts}를 씁니다")

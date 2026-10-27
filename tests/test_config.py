@@ -148,6 +148,14 @@ class LaunchConfigTest(unittest.TestCase):
                                  (LaunchSettings().retry_seconds, LaunchSettings().max_attempts))
                 self.assertEqual(len(cfg.warnings), 2)
 
+    def test_huge_integers_fall_back_with_warning(self):
+        """M7 재리뷰: float로 바꿀 수 없는 큰 정수가 math.isfinite에서 OverflowError를 냈다."""
+        for value in ("-1" + "0" * 309, "1" + "0" * 309):
+            with self.subTest(value=value[:4]):
+                cfg = self.load(f"[launch]\nretry_seconds = {value}\n")
+                self.assertEqual(cfg.launch.retry_seconds, LaunchSettings().retry_seconds)
+                self.assertEqual(len(cfg.warnings), 1)
+
     def test_fractional_seconds_are_kept(self):
         """M7 리뷰 #2: 120.5초가 120으로 잘렸다. 초 칸은 소수를 그대로 쓰고, 횟수는 정수만 받는다."""
         cfg = self.load("[launch]\nstartup_grace_seconds = 120.5\nmax_attempts = 2.5\n")
