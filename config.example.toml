@@ -47,3 +47,37 @@ enabled = true
 url = "http://127.0.0.1:4328/api/state"
 poll_seconds = 300
 idle_after = 7200
+
+# 꺼진 계측기 다시 띄우기(스펙 §11). 출처의 launch 표가 없으면 그 출처는 띄우지 않는다.
+# 「끊김」이 down_for_seconds 이어지고, 허브가 뜬 지 startup_grace_seconds가 지났고, 포트가 비어 있으면 띄운다.
+# 띄운 뒤 start_timeout_seconds 안에 살아나지 않으면 실패 1회. retry_seconds 뒤 다시 시도하고,
+# 연달아 max_attempts번 실패하면 멈춘다. 허브는 계측기를 끝내지 않는다.
+[launch]
+enabled = true
+log_dir = ""                    # 비우면 %LOCALAPPDATA%\meter-hub\launch. 출처마다 최근 5개
+startup_grace_seconds = 120
+down_for_seconds = 60
+start_timeout_seconds = 90
+retry_seconds = 300
+max_attempts = 3
+
+# command는 문자열 배열이고 셸을 거치지 않는다. 첫 항목은 절대 경로. cwd는 필수.
+# 그 계측기를 꺼 두려면 enabled = false로 바꾸고 허브를 다시 띄운다.
+[sources.claude.launch]
+command = ['C:\Users\lepel\AppData\Local\Programs\Python\Python312\pythonw.exe', '-m', 'usage_monitor', 'run']
+cwd = 'C:\work\99_코드\usage-monitor'
+
+[sources.codex.launch]
+command = ['C:\work\99_코드\usage_monitor_codex\.venv\Scripts\python.exe', '-m', 'usage_monitor_codex', 'serve']
+cwd = 'C:\work\99_코드\usage_monitor_codex'
+
+[sources.kimi.launch]
+command = ['C:\Users\lepel\AppData\Local\Programs\Python\Python312\pythonw.exe', '-m', 'usage_monitor_kimi', 'tray']
+cwd = 'C:\work\99_코드\usage_monitor_kimi'
+
+[sources.ghcp.launch]
+command = ['C:\Users\lepel\AppData\Local\Programs\Python\Python312\pythonw.exe', '-m', 'usage_monitor_ghcp', 'serve']
+cwd = 'C:\work\99_코드\usage_monitor_ghcp'
+
+# azsql은 az login 자격을 쓰므로 허브가 띄우지 않는다. launch 표를 두어도 무시한다.
+# 로그인 시 자동 실행은 azsql-meter의 Run 값 AzSqlMeter가 맡는다.

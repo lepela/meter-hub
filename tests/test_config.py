@@ -1,5 +1,6 @@
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
 
 from meter_hub.config import LaunchSettings, LaunchSpec, load_config
@@ -49,8 +50,12 @@ class ConfigTest(unittest.TestCase):
         self.assertEqual(load_config(self.write('[layout]\ndefault = "z"\n')).layout_default, "a")
 
     def test_example_file_matches_defaults(self):
-        example = Path(__file__).resolve().parents[1] / "config.example.toml"
-        self.assertEqual(load_config(example), load_config(None))
+        """예시 파일은 실행 명령(launch)만 더한다. 나머지는 기본값과 같다."""
+        example = load_config(Path(__file__).resolve().parents[1] / "config.example.toml")
+        self.assertEqual(example.warnings, [])
+        self.assertEqual(sorted(s.name for s in example.sources if s.launch), ["claude", "codex", "ghcp", "kimi"])
+        self.assertEqual(replace(example, sources=[replace(s, launch=None) for s in example.sources]),
+                         load_config(None))
 
 
 class LaunchConfigTest(unittest.TestCase):
