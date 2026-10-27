@@ -96,3 +96,29 @@ svg .grid { stroke: var(--border); stroke-width: 1; }
 .seg { display: block; height: 100%; }
 .bar-row .num { text-align: right; font-size: 14px; }
 .bars-foot { font-size: 13px; color: var(--warn); min-height: 16px; }
+
+/* W안(배경화면 전용, /wall): 1920×1200 무대. 왼쪽은 바탕화면 아이콘 열, 아래는 작업 표시줄 자리로 비운다 */
+#app.layout-w {
+  height: 1200px; padding: 22px 22px 76px 150px;
+  grid-template-columns: repeat(6, 1fr); grid-template-rows: 150px 1fr 300px;
+  grid-template-areas: "k k k k s s" "f f f f l l" "t t t t l l";
+}
+.layout-w .kpis { grid-area: k; grid-template-columns: repeat(4, 1fr); grid-template-rows: 1fr; gap: 16px; }
+.layout-w .kpi .value { font-size: 46px; }
+.layout-w .status { grid-area: s; }
+.layout-w #status { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; flex: 1; align-items: center; }
+.st { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.st .name { font-size: 16px; white-space: nowrap; }
+.st .state { font-size: 14px; color: var(--muted); white-space: nowrap; }
+.st .state.ok { color: #8fd3a8; }
+.st .state.warn { color: var(--warn); }
+.st .launch { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.layout-w .flow { grid-area: f; }
+.layout-w .flow .area text { font-size: 14px; }
+.layout-w .flow .strip { height: 70px; }
+.layout-w .limits { grid-area: l; }
+.layout-w .limits #limits { justify-content: flex-start; gap: 30px; padding-top: 10px; }
+.layout-w .lim { grid-template-columns: 200px 1fr 70px 84px; font-size: 17px; }
+.layout-w .lim .track { height: 12px; }
+.lim-more { font-size: 14px; color: var(--muted); }
+.layout-w .bars { grid-area: t; }

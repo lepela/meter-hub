@@ -43,10 +43,11 @@
   const LAYOUTS = ["a", "b", "c"];
 
   // 주소의 ?layout= → (순환이 켜져 있으면 순환) → 설정 기본값 → a
-  function pickLayout(search, def, rotateSeconds, elapsedSeconds) {
+  // extra: 이 화면에서만 고를 수 있는 배치(배경화면 /wall의 w). 순환과 설정 기본값에는 쓰지 않는다
+  function pickLayout(search, def, rotateSeconds, elapsedSeconds, extra = []) {
     // 값 없는 ?layout 도 「주소에 layout이 있다」로 본다(순환하지 않고 a)
     const m = /[?&]layout(?:=([^&]*))?(?:&|$)/.exec(search || "");
-    if (m) return LAYOUTS.includes(m[1]) ? m[1] : "a";
+    if (m) return LAYOUTS.includes(m[1]) || extra.includes(m[1]) ? m[1] : "a";
     if (rotateSeconds > 0) return LAYOUTS[Math.floor(elapsedSeconds / rotateSeconds) % LAYOUTS.length];
     return LAYOUTS.includes(def) ? def : "a";
   }
@@ -61,7 +62,9 @@
   function render(state) {
     lastState = state;
     const layout = state.layout || {};
-    const pick = pickLayout(location.search, layout.default, layout.rotate_seconds || 0, Date.now() / 1000 - started);
+    const extra = location.pathname === "/wall" ? ["w"] : [];
+    const pick = pickLayout(location.search, layout.default, layout.rotate_seconds || 0, Date.now() / 1000 - started,
+                            extra);
     if (pick !== current) {
       $("app").className = "layout-" + pick;
       $("app").innerHTML = MH.layouts[pick].skeleton;   // 골격은 정적 HTML이다

@@ -74,3 +74,11 @@ test("SSE가 끊긴 동안의 폴링 응답은 그린다", async () => {
   assert.deepEqual(h.rendered, [150]);
   assert.equal(h.offline.at(-1), false);
 });
+
+test("바 모니터 화면에서는 layout=w를 A로 보고, /wall에서만 W를 고른다", () => {
+  const pick = window.MHApp.pickLayout;
+  assert.equal(pick("?layout=w", "a", 0, 0), "a");
+  assert.equal(pick("?layout=w", "a", 0, 0, ["w"]), "w");
+  for (const elapsed of [0, 10, 20, 35]) assert.notEqual(pick("", "a", 10, elapsed, ["w"]), "w");
+  assert.equal(pick("", "w", 0, 0), "a");
+});
