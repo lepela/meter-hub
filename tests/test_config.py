@@ -111,6 +111,34 @@ class LaunchConfigTest(unittest.TestCase):
                 self.assertEqual(len(cfg.warnings), 1)
                 self.assertIn("ghcp", cfg.warnings[0])
 
+    def test_launch_that_is_not_a_table_is_ignored_with_warning(self):
+        """M6 리뷰 #3: launch = false 같은 값이 AttributeError로 허브를 멈췄다."""
+        for value in ("false", "[]", '"x"'):
+            with self.subTest(value=value):
+                cfg = self.load(f"[sources.codex]\nlaunch = {value}\n")
+                self.assertIsNone(self.source(cfg, "codex").launch)
+                self.assertEqual(len(cfg.warnings), 1)
+                self.assertIn("codex", cfg.warnings[0])
+
+    def test_source_enabled_must_be_boolean(self):
+        """M6 리뷰 #4: enabled = "false"가 bool()로 True가 됐다. 쓸 수 없는 표로 보고 버린다."""
+        cfg = self.load("[sources.codex.launch]\nenabled = \"false\"\ncommand = ['C:\\x\\p.exe']\ncwd = 'C:\\x'\n")
+        self.assertIsNone(self.source(cfg, "codex").launch)
+        self.assertEqual(len(cfg.warnings), 1)
+
+    def test_global_settings_with_wrong_types_fall_back_safely(self):
+        """전역 enabled가 불리언이 아니면 끈다. 숫자 칸이 숫자가 아니면 기본값을 쓴다. 각각 경고를 남긴다."""
+        cfg = self.load('[launch]\nenabled = "false"\nretry_seconds = "abc"\nmax_attempts = true\nlog_dir = 3\n')
+        self.assertFalse(cfg.launch.enabled)
+        self.assertEqual((cfg.launch.retry_seconds, cfg.launch.max_attempts, cfg.launch.log_dir),
+                         (LaunchSettings().retry_seconds, LaunchSettings().max_attempts, None))
+        self.assertEqual(len(cfg.warnings), 4)
+
+    def test_launch_section_that_is_not_a_table_is_ignored(self):
+        cfg = self.load("launch = 1\n")
+        self.assertEqual(cfg.launch, LaunchSettings())
+        self.assertEqual(len(cfg.warnings), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -67,6 +67,9 @@ def _launch_spec(name: str, table: dict | None, warnings: list[str]) -> LaunchSp
     """[sources.<name>.launch]를 읽는다. 쓸 수 없는 표는 버리고 경고를 남긴다."""
     if table is None:
         return None
+    if not isinstance(table, dict):
+        warnings.append(f"{name}: launch는 표([sources.{name}.launch])여야 합니다. 무시합니다")
+        return None
     if name in NO_LAUNCH:
         warnings.append(f"{name}: 로그인이 필요한 계측기라 launch 설정을 무시합니다")
         return None
@@ -80,21 +83,36 @@ def _launch_spec(name: str, table: dict | None, warnings: list[str]) -> LaunchSp
     if not isinstance(cwd, str) or not cwd:
         warnings.append(f"{name}: launch.cwd가 없습니다. 무시합니다")
         return None
-    return LaunchSpec(list(command), cwd, bool(table.get("enabled", True)))
+    enabled = table.get("enabled", True)
+    if not isinstance(enabled, bool):
+        warnings.append(f"{name}: launch.enabled는 true 또는 false여야 합니다. 무시합니다")
+        return None
+    return LaunchSpec(list(command), cwd, enabled)
 
 
-def _launch_settings(table: dict) -> LaunchSettings:
+def _launch_settings(table, warnings: list[str]) -> LaunchSettings:
+    """[launch]를 읽는다. 형식이 틀린 칸은 경고를 남기고, enabled는 끄고 나머지는 기본값을 쓴다."""
     d = LaunchSettings()
-    log_dir = table.get("log_dir")
-    return LaunchSettings(
-        enabled=bool(table.get("enabled", d.enabled)),
-        log_dir=Path(log_dir) if log_dir else None,
-        startup_grace_seconds=float(table.get("startup_grace_seconds", d.startup_grace_seconds)),
-        down_for_seconds=float(table.get("down_for_seconds", d.down_for_seconds)),
-        start_timeout_seconds=float(table.get("start_timeout_seconds", d.start_timeout_seconds)),
-        retry_seconds=float(table.get("retry_seconds", d.retry_seconds)),
-        max_attempts=int(table.get("max_attempts", d.max_attempts)),
-    )
+    if not isinstance(table, dict):
+        warnings.append("launch는 표([launch])여야 합니다. 기본값을 씁니다")
+        return d
+    enabled = table.get("enabled", d.enabled)
+    if not isinstance(enabled, bool):
+        warnings.append("launch.enabled는 true 또는 false여야 합니다. 다시 띄우기를 끕니다")
+        enabled = False
+    log_dir = table.get("log_dir", "")
+    if not isinstance(log_dir, str):
+        warnings.append("launch.log_dir는 문자열이어야 합니다. 기본 위치를 씁니다")
+        log_dir = ""
+    numbers = {}
+    for key in ("startup_grace_seconds", "down_for_seconds", "start_timeout_seconds", "retry_seconds",
+                "max_attempts"):
+        value, default = table.get(key, getattr(d, key)), getattr(d, key)
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or value < 0:
+            warnings.append(f"launch.{key}는 0 이상의 숫자여야 합니다. 기본값 {default}를 씁니다")
+            value = default
+        numbers[key] = type(default)(value)
+    return LaunchSettings(enabled=enabled, log_dir=Path(log_dir) if log_dir else None, **numbers)
 
 
 def load_config(path: Path | None) -> Config:
@@ -116,6 +134,6 @@ def load_config(path: Path | None) -> Config:
         rotate_seconds=int(layout.get("rotate_seconds", 0)),
         sources=sources,
         limits=list(data.get("limits", DEFAULT_LIMITS)),
-        launch=_launch_settings(data.get("launch", {})),
+        launch=_launch_settings(data.get("launch", {}), warnings),
         warnings=warnings,
     )
