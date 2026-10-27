@@ -77,3 +77,22 @@ test("상자가 화면 높이를 넘으면 높이에 맞춘다", () => {
   const b = W.box(400, 90, 100, "tl", 0);
   assert.deepEqual([b.left, b.top, b.k], [0, 0, 90 * 4 / 1920]);
 });
+
+test("W는 화면 전체에 1920×1200을 비율대로 맞추고 가운데 둔다", () => {
+  const near = (a, b) => Math.abs(a - b) < 1e-6;
+  const laptop = W.fullBox(1707, 1067);
+  // 1707/1920(0.88906)이 1067/1200(0.88917)보다 작아 폭에 맞춘다. 위아래로 약 0.1px씩 남는다
+  assert.ok(near(laptop.k, 1707 / 1920), String(laptop.k));
+  assert.ok(laptop.left === 0 && near(laptop.top, (1067 - 1200 * laptop.k) / 2), JSON.stringify(plain(laptop)));
+  const fhd = W.fullBox(1920, 1080);
+  assert.ok(near(fhd.k, 0.9) && near(fhd.left, 96) && fhd.top === 0, JSON.stringify(plain(fhd)));
+  const portrait = W.fullBox(1080, 1920);
+  assert.ok(near(portrait.k, 0.5625) && portrait.left === 0 && near(portrait.top, (1920 - 675) / 2),
+            JSON.stringify(plain(portrait)));
+});
+
+test("무대 크기: W면 1920×1200, 그 밖은 1920×480", () => {
+  assert.deepEqual(plain(W.stageSize("?layout=w&scale=50")), { w: 1920, h: 1200 });
+  assert.deepEqual(plain(W.stageSize("?layout=a")), { w: 1920, h: 480 });
+  assert.deepEqual(plain(W.stageSize("")), { w: 1920, h: 480 });
+});

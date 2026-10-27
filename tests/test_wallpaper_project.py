@@ -20,9 +20,15 @@ class WallpaperProjectTest(unittest.TestCase):
         self.assertEqual(p["position"]["value"], "bc")
         self.assertEqual(sorted(o["value"] for o in p["position"]["options"]),
                          sorted(["tl", "tc", "tr", "ml", "mc", "mr", "bl", "bc", "br"]))
-        self.assertEqual([o["value"] for o in p["layout"]["options"]], ["a", "b", "c"])
-        self.assertEqual(p["layout"]["value"], "a")
+        self.assertEqual([o["value"] for o in p["layout"]["options"]], ["a", "b", "c", "w"])
+        self.assertEqual(p["layout"]["value"], "w")
         self.assertEqual(p["huburl"]["value"], "http://127.0.0.1:4340")
+
+    def test_scale_and_position_say_they_apply_to_abc_only(self):
+        """W는 화면 전체를 쓰고 크기·위치를 읽지 않는다(스펙 §10 W 배치)."""
+        self.assertIn("A·B·C에서만", self.props["scale"]["text"])
+        self.assertIn("A·B·C에서만", self.props["position"]["text"])
+        self.assertIn("W", next(o["label"] for o in self.props["layout"]["options"] if o["value"] == "w"))
 
     def test_shell_does_not_use_iframe(self):
         self.assertNotIn("<iframe", (SHELL / "index.html").read_text(encoding="utf-8").lower())

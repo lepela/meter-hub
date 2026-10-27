@@ -1,6 +1,7 @@
 // 배경화면판(/wall). 1920×480 무대를 화면 폭의 scale%로 줄여 pos 자리에 둔다.
+// 배치 W는 1920×1200 무대를 화면 전체에 맞춰 가운데 둔다. scale·pos·pad를 읽지 않는다(스펙 §10 W 배치).
 (function () {
-  const STAGE_W = 1920, STAGE_H = 480;
+  const STAGE_W = 1920, STAGE_H = 480, FULL_H = 1200;
   const POSITIONS = ["tl", "tc", "tr", "ml", "mc", "mr", "bl", "bc", "br"];
   // 아래 여백 72 = 작업 표시줄(약 48) + 24. 24로는 상자 아래가 작업 표시줄에 가렸다(2026-10-25)
   const DEFAULTS = { scale: 90, pos: "bc", pad: 72 };
@@ -42,10 +43,23 @@
     return { left, top, k: w / STAGE_W };
   }
 
+  // W 배치: 1920×1200을 비율대로 화면에 맞추고 가운데 둔다. 남는 곳은 바탕이다
+  function fullBox(viewW, viewH) {
+    const k = Math.min(viewW / STAGE_W, viewH / FULL_H);
+    return { left: (viewW - STAGE_W * k) / 2, top: (viewH - FULL_H * k) / 2, k };
+  }
+
+  function stageSize(search) {
+    return { w: STAGE_W, h: arg(search, "layout") === "w" ? FULL_H : STAGE_H };
+  }
+
   function place() {
+    const size = stageSize(location.search);
     const p = params(location.search);
-    const b = box(window.innerWidth, window.innerHeight, p.scale, p.pos, p.pad);
+    const b = size.h === FULL_H ? fullBox(window.innerWidth, window.innerHeight)
+                                : box(window.innerWidth, window.innerHeight, p.scale, p.pos, p.pad);
     const stage = document.getElementById("stage");
+    stage.style.height = size.h + "px";
     stage.style.left = b.left + "px";
     stage.style.top = b.top + "px";
     stage.style.transform = `scale(${b.k})`;
@@ -69,7 +83,7 @@
     return base + pathname + query;
   }
 
-  window.MHWall = { params, box, queryFromProps, nextUrl };
+  window.MHWall = { params, box, fullBox, stageSize, queryFromProps, nextUrl };
   if (typeof location === "undefined") return;     // 시험 환경
   window.wallpaperPropertyListener = {
     applyUserProperties(props) {
