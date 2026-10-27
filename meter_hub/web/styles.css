@@ -103,7 +103,7 @@ svg .grid { stroke: var(--border); stroke-width: 1; }
   grid-template-columns: repeat(6, 1fr); grid-template-rows: 150px 1fr 300px;
   grid-template-areas: "k k k k s s" "f f f f l l" "t t t t l l";
 }
-.layout-w .kpis { grid-area: k; grid-template-columns: repeat(4, 1fr); grid-template-rows: 1fr; gap: 16px; }
+.layout-w .kpis { grid-area: k; grid-template-columns: repeat(5, 1fr); grid-template-rows: 1fr; gap: 16px; }
 .layout-w .kpi .value { font-size: 46px; }
 .layout-w .status { grid-area: s; }
 .layout-w #status { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; flex: 1; align-items: center; }

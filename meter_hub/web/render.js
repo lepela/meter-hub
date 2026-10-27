@@ -191,6 +191,22 @@
       sum + ["input", "output", "cache_read", "cache_write"].reduce((a, k) => a + (v[k] || 0), 0), 0);
   }
 
+  // W 다섯째 숫자 카드: 오늘 캐시 비중 = (캐시 읽기 + 캐시 쓰기) ÷ 캐시 포함 합계(스펙 §5). [제목, 값, 보조 문구, 경고 여부]
+  function cacheShareItem(t) {
+    const pct = (cache, total) => (cache / total * 100).toFixed(1) + "%";
+    let cache = 0, total = 0;
+    const parts = [];
+    for (const k of ["claude", "codex", "kimi", "ghcp"]) {
+      const v = (t.by_source || {})[k];
+      if (!v) continue;
+      const c = (v.cache_read || 0) + (v.cache_write || 0), all = c + (v.input || 0) + (v.output || 0);
+      if (!all) continue;
+      cache += c; total += all;
+      parts.push(`${NAMES[k]} ${pct(c, all)}`);
+    }
+    return ["오늘 캐시 비중", total ? pct(cache, total) : "—", ...partialNote(t, parts.join(" · ") || "값 없음")];
+  }
+
   // 숫자 4개: [제목, 값, 보조 문구, 경고 여부]. A안 카드와 B안 칩이 함께 쓴다
   function kpiItems(state) {
     const t = state.today || {};
@@ -213,5 +229,5 @@
   }
 
   window.MH = { NAMES, COLORS, node, fmtTokens, fmtUntil, fmtAgo, fmtPct, fmtClock, stackedArea, requestStrip,
-                legend, limitValue, limitNote, limitList, kpiItems, kpis };
+                legend, limitValue, limitNote, limitList, kpiItems, kpis, cacheShareItem };
 })();

@@ -146,6 +146,16 @@ test("W는 limits가 아니라 limits_all로 한도를 그린다", () => {
   assert.ok(document.getElementById("status").textContent.includes("꺼지면 다시 띄움"));
 });
 
+test("W 숫자 카드는 다섯 개이고 다섯째가 오늘 캐시 비중이다(값은 글자로 넣는다)", () => {
+  const { window: w, document } = load(["render.js", "layouts.js"]);
+  w.MH.layouts.w.fill(wState({ today: { by_source: { claude: { input: 0, output: 10, cache_read: 90, cache_write: 0 } },
+                                         tokens: 10, requests: 1, cost_usd: 1, missing: [], stale: [] } }));
+  const kpis = document.getElementById("kpis");
+  assert.ok(kpis.innerHTML.includes("오늘 요청 수"));
+  assert.ok(kpis.textContent.includes("오늘 캐시 비중") && kpis.textContent.includes("90.0%"), kpis.textContent);
+  assert.ok(kpis.textContent.includes("Claude 90.0%"), kpis.textContent);
+});
+
 test("W 한도가 16줄을 넘으면 「외 n개」를 쓴다", () => {
   const { window: w, document } = load(["render.js", "layouts.js"]);
   const many = Array.from({ length: 18 }, (_, i) => lim(`azsql:db${i}`, `DB ${i}`, i));
