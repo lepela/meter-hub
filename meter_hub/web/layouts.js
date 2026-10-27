@@ -74,7 +74,7 @@
     $("kimi-tag").textContent = kimiState === "down" ? "끊김" : "";
   }
 
-  // 오늘 토큰 도구×종류 막대. C안과 W가 함께 쓴다
+  // 오늘 토큰 도구×종류 막대. C안과 W가 함께 쓴다. 끝 숫자는 캐시 포함 전체와 캐시 제외(스펙 §5)
   function fillBars(state) {
     const t = state.today || {};
     const types = $("types");
@@ -101,7 +101,7 @@
         seg.style.width = p.share + "%";
         seg.style.opacity = TYPE_ALPHA[p.type];
       }
-      MH.node("span", "num", `${MH.fmtTokens(r.uncached)} 캐시 제외`, row);
+      MH.node("span", "num", `${MH.fmtTokens(r.total)} 전체 · ${MH.fmtTokens(r.uncached)} 캐시 제외`, row);
     }
     const foot = $("bars-foot");
     const missing = (t.missing || []).filter(k => MH.NAMES[k]).map(k => MH.NAMES[k]);
