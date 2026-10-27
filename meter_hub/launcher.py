@@ -20,16 +20,21 @@ KEEP_LOGS = 5
 
 
 def port_free(url: str) -> bool:
-    """출구 주소의 포트를 127.0.0.1에 잠깐 bind해 본다. 연결 요청은 보내지 않는다."""
+    """출구 주소의 포트에 잠깐 bind해 본다. listen·연결 요청은 하지 않는다.
+
+    Windows에서는 다른 프로그램이 0.0.0.0에서 들어도 127.0.0.1 bind가 성공하고, 그 반대도 같다(2026-10-27 실측).
+    그래서 두 주소에 모두 bind해 본다.
+    """
     port = urlsplit(url).port or 80
-    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    try:
-        s.bind(("127.0.0.1", port))
-        return True
-    except OSError:
-        return False
-    finally:
-        s.close()
+    for host in ("127.0.0.1", "0.0.0.0"):
+        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        try:
+            s.bind((host, port))
+        except OSError:
+            return False
+        finally:
+            s.close()
+    return True
 
 
 def log_path_for(log_dir: Path, name: str, now: float) -> Path:

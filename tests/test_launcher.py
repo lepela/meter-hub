@@ -43,6 +43,16 @@ class PortFreeTest(unittest.TestCase):
         finally:
             s.close()
 
+    def test_port_free_false_when_wildcard_listening(self):
+        """다른 프로그램이 0.0.0.0에서 들으면 127.0.0.1 bind는 성공한다(2026-10-27 실측). 그것도 점유로 본다."""
+        s = socket.socket()
+        s.bind(("0.0.0.0", 0))
+        s.listen()
+        try:
+            self.assertFalse(launcher.port_free(f"http://127.0.0.1:{s.getsockname()[1]}/api"))
+        finally:
+            s.close()
+
 
 class SpawnTest(unittest.TestCase):
     def setUp(self):
