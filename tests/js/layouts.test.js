@@ -151,9 +151,15 @@ test("W 숫자 카드는 다섯 개이고 다섯째가 오늘 캐시 비중이�
   w.MH.layouts.w.fill(wState({ today: { by_source: { claude: { input: 0, output: 10, cache_read: 90, cache_write: 0 } },
                                          tokens: 10, requests: 1, cost_usd: 1, missing: [], stale: [] } }));
   const kpis = document.getElementById("kpis");
-  assert.ok(kpis.innerHTML.includes("오늘 요청 수"));
-  assert.ok(kpis.textContent.includes("오늘 캐시 비중") && kpis.textContent.includes("90.0%"), kpis.textContent);
-  assert.ok(kpis.textContent.includes("Claude 90.0%"), kpis.textContent);
+  // 앞 네 장은 kpis()가 innerHTML로 만든 공용 카드, 다섯째만 노드로 붙인다(M8W 캐시 비중 리뷰 #2)
+  assert.equal((kpis.innerHTML.match(/class="kpi"/g) || []).length, 4);
+  assert.ok(kpis.innerHTML.indexOf("오늘 요청 수") > kpis.innerHTML.indexOf("API 환산"));
+  assert.equal(kpis.children.length, 1);
+  const card = kpis.children[0];
+  assert.equal(card.className, "kpi share");
+  assert.deepEqual(card.children.map(c => [c.className, c.textContent]),
+                   [["title", "오늘 캐시 비중"], ["value", "90.0%"], ["sub", "Claude 90.0%"]]);
+  assert.ok(card.children.every(c => c.innerHTML === ""), "값이 innerHTML로 들어갔다");
 });
 
 test("W 한도가 16줄을 넘으면 「외 n개」를 쓴다", () => {

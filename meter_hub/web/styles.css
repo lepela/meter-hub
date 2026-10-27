@@ -105,6 +105,7 @@ svg .grid { stroke: var(--border); stroke-width: 1; }
 }
 .layout-w .kpis { grid-area: k; grid-template-columns: repeat(5, 1fr); grid-template-rows: 1fr; gap: 16px; }
 .layout-w .kpi .value { font-size: 46px; }
+.layout-w .kpi.share .sub { white-space: normal; word-break: keep-all; line-height: 1.3; }   /* 도구 넷의 비중은 한 줄(185px)에 들지 않는다 */
 .layout-w .status { grid-area: s; }
 .layout-w #status { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; flex: 1; align-items: center; }
 .st { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
