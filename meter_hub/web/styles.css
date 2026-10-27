@@ -117,7 +117,8 @@ svg .grid { stroke: var(--border); stroke-width: 1; }
 .layout-w .flow .area text { font-size: 14px; }
 .layout-w .flow .strip { height: 70px; }
 .layout-w .limits { grid-area: l; }
-.layout-w .limits #limits { justify-content: flex-start; gap: 30px; padding-top: 10px; }
+.layout-w .limits #limits { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: 52px; align-content: start; }   /* 16줄 × 52 = 832px. 신선도 문구가 붙어도 줄 높이는 그대로다 */
+.layout-w .limits .lim, .layout-w .lim-more { align-self: center; }
 .layout-w .lim { grid-template-columns: 200px 1fr 70px 84px; font-size: 17px; }
 .layout-w .lim .track { height: 12px; }
 .lim-more { font-size: 14px; color: var(--muted); }
