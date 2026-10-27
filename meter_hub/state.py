@@ -21,6 +21,9 @@ SOURCE_NAMES = {"claude": "Claude", "codex": "Codex", "kimi": "Kimi", "ghcp": "G
 #: 예전 기본 목록(ghcp:premium만)을 복사한 config.toml에서도 GHCP 줄이 보이게 한다
 LIMIT_ALIASES = {"ghcp:premium": "ghcp:month"}
 
+#: 다시 띄우기를 하지 않을 때(Supervisor 없음)의 launch 값. launcher.OFF와 같다
+LAUNCH_OFF = {"state": "off", "attempts": 0, "last_launch_at": None, "last_error": None}
+
 
 def _limit_rows(keys: list[str], limits_by_key: dict, sources: dict) -> list[dict]:
     """설정 순서대로 한도 줄을 만든다. 값을 한 번도 받지 못한 채 끊긴 출처는 자리표시 줄로 남겨 끊긴 것이 보이게 한다."""
@@ -43,7 +46,9 @@ def _limit_rows(keys: list[str], limits_by_key: dict, sources: dict) -> list[dic
     return rows
 
 
-def build_state(runners: dict, buffers: dict, config: Config, now: float, started_at: float) -> dict:
+def build_state(runners: dict, buffers: dict, config: Config, now: float, started_at: float,
+                launch_status=None) -> dict:
+    """launch_status(name) -> dict: 출처별 다시 띄우기 상태(launcher.Supervisor.status). 없으면 모두 off."""
     disabled = {s.name for s in config.sources if not s.enabled}
     active = {name: r for name, r in runners.items() if name not in disabled}
 
@@ -54,7 +59,8 @@ def build_state(runners: dict, buffers: dict, config: Config, now: float, starte
         status, reading = runner.status(), runner.reading
         sources[name] = {"state": status.state, "failures": status.failures,
                          "last_success_at": status.last_success_at,
-                         "observed_at": reading.observed_at if reading else None}
+                         "observed_at": reading.observed_at if reading else None,
+                         "launch": launch_status(name) if launch_status else dict(LAUNCH_OFF)}
         if reading is None:
             continue
         for limit in reading.limits:
@@ -102,6 +108,7 @@ def build_state(runners: dict, buffers: dict, config: Config, now: float, starte
 class Hub:
     def __init__(self, config: Config, runners: dict, clock=time.time):
         self.config, self.runners, self._clock = config, runners, clock
+        self.supervisor = None             # launcher.Supervisor. serve가 붙인다
         self.started_at = clock()
         self.buffers = {name: MinuteBuffer() for name in STACKED}
         self._subscribers: list[queue.Queue] = []
@@ -110,7 +117,8 @@ class Hub:
         self._last_sent = float("-inf")
 
     def state(self) -> dict:
-        return build_state(self.runners, self.buffers, self.config, self._clock(), self.started_at)
+        return build_state(self.runners, self.buffers, self.config, self._clock(), self.started_at,
+                           self.supervisor.status if self.supervisor else None)
 
     def subscribe(self) -> queue.Queue:
         q = queue.Queue(maxsize=16)

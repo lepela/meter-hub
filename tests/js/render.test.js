@@ -82,3 +82,30 @@ test("한 번도 받지 못하고 끊긴 출처는 「끊김」만 쓴다", () =
   assert.ok(box.textContent.includes("끊김"));
   assert.ok(!box.textContent.includes("마지막"));
 });
+
+function downRow(launch, state = "down") {
+  const box = new FakeNode("div");
+  MH.limitList(box, [{ key: "codex:primary", label: "Codex 주간", used_pct: 40, resets_at: NOW + 600,
+                      observed_at: NOW - 3700, source_state: state, reset_passed: false }],
+               NOW, { codex: { state, last_success_at: NOW - 3600, launch } });
+  return box.textContent;
+}
+
+test("끊긴 출처를 다시 띄우는 중이면 한도 줄에 그 문구를 쓴다", () => {
+  assert.ok(downRow({ state: "starting" }).includes("끊김 · 다시 띄우는 중"));
+});
+
+test("다시 띄우기를 멈췄거나 포트를 다른 프로그램이 쓰면 그 문구를 쓴다", () => {
+  assert.ok(downRow({ state: "stopped" }).includes("끊김 · 다시 띄우기 멈춤"));
+  assert.ok(downRow({ state: "port_busy" }).includes("끊김 · 포트 사용 중"));
+});
+
+test("launch가 waiting·off이거나 없으면 마지막 갱신 시각을 쓴다", () => {
+  for (const launch of [{ state: "waiting" }, { state: "off" }, undefined]) {
+    assert.ok(downRow(launch).includes(`끊김 · 마지막 ${hhmm(NOW - 3600)}`), JSON.stringify(launch));
+  }
+});
+
+test("연결된 출처에는 다시 띄우기 문구를 붙이지 않는다", () => {
+  assert.ok(!downRow({ state: "starting" }, "ok").includes("다시 띄우는"));
+});
