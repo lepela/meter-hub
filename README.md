@@ -10,7 +10,7 @@
 |---|---|---|
 | Claude | `127.0.0.1:4318` | `pythonw -m usage_monitor run` (`../usage-monitor`) |
 | Codex | `127.0.0.1:8766` | `.\.venv\Scripts\python.exe -m usage_monitor_codex serve` (`../usage_monitor_codex`) |
-| GHCP | `127.0.0.1:8767` | `pythonw -m usage_monitor_ghcp serve` (`../usage_monitor_ghcp`) |
+| GHCP | `127.0.0.1:8767` | `pythonw -m usage_monitor_ghcp tray` (`../usage_monitor_ghcp`). 로그인 자동 실행은 그 계측기의 Run 값 `usage-monitor-ghcp`가 맡는다 |
 | Kimi | `127.0.0.1:8765` | `pythonw -m usage_monitor_kimi tray` (`../usage_monitor_kimi`). 쿼터는 Kimi Code 앱이 떠 있을 때만 갱신된다 |
 | Azure SQL | `127.0.0.1:4328` | `pythonw run.pyw` (`../azsql-meter`). `az login`이 필요하다 |
 

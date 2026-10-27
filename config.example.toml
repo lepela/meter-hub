@@ -76,7 +76,7 @@ command = ['C:\Users\lepel\AppData\Local\Programs\Python\Python312\pythonw.exe',
 cwd = 'C:\work\99_코드\usage_monitor_kimi'
 
 [sources.ghcp.launch]
-command = ['C:\Users\lepel\AppData\Local\Programs\Python\Python312\pythonw.exe', '-m', 'usage_monitor_ghcp', 'serve']
+command = ['C:\Users\lepel\AppData\Local\Programs\Python\Python312\pythonw.exe', '-m', 'usage_monitor_ghcp', 'tray']
 cwd = 'C:\work\99_코드\usage_monitor_ghcp'
 
 # azsql은 az login 자격을 쓰므로 허브가 띄우지 않는다. launch 표를 두어도 무시한다.

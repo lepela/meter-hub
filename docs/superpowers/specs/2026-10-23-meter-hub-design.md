@@ -227,7 +227,7 @@ cwd = 'C:\work\99_코드\usage_monitor_codex'
 ```
 
 - `command`는 문자열 배열이다. 셸을 거치지 않고 그대로 실행한다. 첫 항목은 절대 경로다
-- `cwd`는 필수다. 상대 경로를 쓰는 계측기(`usage_monitor_ghcp`는 설치되지 않아 폴더 안에서만 import된다)가 있다
+- `cwd`는 필수다. 상대 경로를 쓰는 계측기(`usage_monitor_ghcp`는 2026-10-27까지 설치되지 않아 폴더 안에서만 import됐다. 지금은 pip `--user`로 설치돼 있다)가 있다
 - 출처별 `enabled = false`로 그 출처만 끌 수 있다
 - `azsql`의 `launch` 표는 읽지 않는다. 설정에 있으면 허브 로그에 무시했다고 적는다. `azsql-meter`는 `az login`으로 받은 자격을 쓴다(사용자 결정의 둘째 항목). 자동 실행은 그 계측기의 Run 값 `AzSqlMeter`가 맡는다
 
@@ -273,7 +273,7 @@ cwd = 'C:\work\99_코드\usage_monitor_codex'
 | claude | `…\Python312\pythonw.exe -m usage_monitor run` | `C:\work\99_코드\usage-monitor` | Run `UsageMonitor` |
 | codex | `…\usage_monitor_codex\.venv\Scripts\python.exe -m usage_monitor_codex serve` | `C:\work\99_코드\usage_monitor_codex` | 없음 |
 | kimi | `…\Python312\pythonw.exe -m usage_monitor_kimi tray` | `C:\work\99_코드\usage_monitor_kimi` | Run `usage-monitor-kimi` |
-| ghcp | `…\Python312\pythonw.exe -m usage_monitor_ghcp serve` | `C:\work\99_코드\usage_monitor_ghcp` | 없음 |
+| ghcp | `…\Python312\pythonw.exe -m usage_monitor_ghcp tray` | `C:\work\99_코드\usage_monitor_ghcp` | Run `usage-monitor-ghcp` |
 | azsql | (띄우지 않음) | — | Run `AzSqlMeter` |
 
 - 넷 모두 `launch`를 둔다. Claude·Kimi는 Run 값으로 로그인 때 뜨지만 트레이 메뉴로 끝나면 다시 뜨지 않는다. 로그인 때 겹치는 것은 조건 3(시작 유예)과 각 트레이의 단일 실행이 막는다
