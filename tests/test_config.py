@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from meter_hub.config import load_config
+from meter_hub.config import LaunchSettings, LaunchSpec, load_config
 
 
 class ConfigTest(unittest.TestCase):
@@ -51,6 +51,65 @@ class ConfigTest(unittest.TestCase):
     def test_example_file_matches_defaults(self):
         example = Path(__file__).resolve().parents[1] / "config.example.toml"
         self.assertEqual(load_config(example), load_config(None))
+
+
+class LaunchConfigTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def load(self, text):
+        path = Path(self.tmp.name) / "config.toml"
+        path.write_text(text, encoding="utf-8")
+        return load_config(path)
+
+    @staticmethod
+    def source(cfg, name):
+        return next(s for s in cfg.sources if s.name == name)
+
+    def test_no_launch_table_means_none(self):
+        cfg = load_config(None)
+        self.assertTrue(all(s.launch is None for s in cfg.sources))
+        self.assertEqual(cfg.launch, LaunchSettings())
+        self.assertEqual(cfg.warnings, [])
+
+    def test_reads_source_launch(self):
+        cfg = self.load("[sources.codex.launch]\n"
+                        "command = ['C:\\x\\python.exe', '-m', 'm', 'serve']\n"
+                        "cwd = 'C:\\x'\n")
+        self.assertEqual(self.source(cfg, "codex").launch,
+                         LaunchSpec(["C:\\x\\python.exe", "-m", "m", "serve"], "C:\\x", True))
+        self.assertIsNone(self.source(cfg, "claude").launch)
+
+    def test_source_launch_can_be_disabled(self):
+        cfg = self.load("[sources.codex.launch]\nenabled = false\ncommand = ['C:\\x\\p.exe']\ncwd = 'C:\\x'\n")
+        self.assertFalse(self.source(cfg, "codex").launch.enabled)
+
+    def test_reads_global_launch_settings(self):
+        cfg = self.load("[launch]\nretry_seconds = 10\nmax_attempts = 1\nlog_dir = 'D:\\logs'\n")
+        self.assertEqual(cfg.launch, LaunchSettings(retry_seconds=10, max_attempts=1, log_dir=Path("D:\\logs")))
+        self.assertIsNone(self.load('[launch]\nlog_dir = ""\n').launch.log_dir)
+
+    def test_azsql_launch_is_ignored_with_warning(self):
+        cfg = self.load("[sources.azsql.launch]\ncommand = ['C:\\x\\pythonw.exe', 'run.pyw']\ncwd = 'C:\\x'\n")
+        self.assertIsNone(self.source(cfg, "azsql").launch)
+        self.assertEqual(len(cfg.warnings), 1)
+        self.assertIn("azsql", cfg.warnings[0])
+
+    def test_invalid_launch_is_ignored_with_warning(self):
+        cases = ["command = []\ncwd = 'C:\\x'\n",
+                 "command = 'C:\\x\\pythonw.exe x'\ncwd = 'C:\\x'\n",
+                 "command = ['pythonw.exe', 'x']\ncwd = 'C:\\x'\n",
+                 "command = ['C:\\x\\pythonw.exe', 1]\ncwd = 'C:\\x'\n",
+                 "command = ['C:\\x\\pythonw.exe']\n"]
+        for body in cases:
+            with self.subTest(body=body):
+                cfg = self.load("[sources.ghcp.launch]\n" + body)
+                self.assertIsNone(self.source(cfg, "ghcp").launch)
+                self.assertEqual(len(cfg.warnings), 1)
+                self.assertIn("ghcp", cfg.warnings[0])
 
 
 if __name__ == "__main__":
