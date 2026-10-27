@@ -253,7 +253,8 @@ cwd = 'C:\work\99_코드\usage_monitor_codex'
 
 - 허브는 계측기를 띄우기만 한다. 끝내거나 재시작하지 않는다. 허브가 꺼져도 계측기는 계속 돈다
 - Windows 생성 플래그는 `CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP | CREATE_BREAKAWAY_FROM_JOB`이다
-  - `CREATE_NO_WINDOW`: `python.exe`로 띄워도 콘솔 창이 보이지 않는다. 숨겨진 콘솔이 하나 붙으므로 계측기가 다시 띄우는 콘솔 프로그램(`codex`·`az` 등)도 창이 뜨지 않는다. `DETACHED_PROCESS`는 쓰지 않는다. 콘솔이 없는 프로세스가 콘솔 프로그램을 띄우면 새 창이 뜬다
+  - `CREATE_NO_WINDOW`: `python.exe` 같은 콘솔 프로그램으로 띄우면 콘솔 창이 보이지 않는다. 숨겨진 콘솔이 하나 붙으므로 계측기가 다시 띄우는 콘솔 프로그램(`codex` 등)도 창이 뜨지 않는다. `DETACHED_PROCESS`는 쓰지 않는다. 콘솔이 없는 프로세스가 콘솔 프로그램을 띄우면 새 창이 뜬다
+  - `pythonw.exe`는 GUI 프로그램이라 이 플래그가 적용되지 않는다(M6 리뷰 #2). 그 계측기가 띄우는 콘솔 프로그램의 창은 계측기가 Run 값으로 뜰 때와 같다. 허브가 바꾸지 않는다
   - `CREATE_BREAKAWAY_FROM_JOB`: 허브가 작업 개체(job) 안에서 돌 때 허브와 함께 계측기가 끝나지 않게 한다. 작업 개체가 이탈을 허락하지 않아 실패하면 이 플래그를 빼고 한 번 더 띄운다
 - 표준 입력은 비우고, 표준 출력과 오류는 한 파일로 보낸다. 파일은 `<log_dir>\<출처>-<YYYYMMDD-HHMMSS>.log`이고 출처마다 최근 5개만 남긴다. 계측기 폴더에는 쓰지 않는다
 - 허브 로그(`hub.log`)에는 띄운 시각·명령·PID·결과를 한 줄씩 적는다

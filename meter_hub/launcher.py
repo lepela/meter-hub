@@ -12,7 +12,8 @@ from .config import Config, LaunchSpec
 
 TICK_SECONDS = 5
 
-# 숨겨진 콘솔을 붙여 계측기가 띄우는 콘솔 프로그램도 창이 뜨지 않게 한다. DETACHED_PROCESS는 쓰지 않는다
+# 콘솔 프로그램(python.exe)에 숨겨진 콘솔을 붙여, 계측기가 띄우는 콘솔 프로그램도 창이 뜨지 않게 한다.
+# GUI 프로그램(pythonw.exe)에는 적용되지 않는다. DETACHED_PROCESS는 쓰지 않는다
 FLAGS = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
 # 허브가 작업 개체 안에서 돌 때 허브와 함께 계측기가 끝나지 않게 한다
 BREAKAWAY = getattr(subprocess, "CREATE_BREAKAWAY_FROM_JOB", 0)
