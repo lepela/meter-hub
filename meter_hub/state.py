@@ -67,6 +67,7 @@ def build_state(runners: dict, buffers: dict, config: Config, now: float, starte
     """launch_status(name) -> dict: 출처별 다시 띄우기 상태(launcher.Supervisor.status). 없으면 모두 off."""
     disabled = {s.name for s in config.sources if not s.enabled}
     active = {name: r for name, r in runners.items() if name not in disabled}
+    idle_after = {s.name: s.idle_after for s in config.sources}
 
     sources, limits_by_key, limits_by_source, today_by_source = {}, {}, {}, {}
     cost = kimi_requests = None
@@ -80,7 +81,11 @@ def build_state(runners: dict, buffers: dict, config: Config, now: float, starte
         if reading is None:
             continue
         for limit in reading.limits:
-            row = {**asdict(limit), "source_state": status.state, "reset_passed": limit.reset_passed(now)}
+            # Claude는 토큰과 한도가 따로 들어온다. 출처가 연결됨이어도 한도가 오래됐으면 줄만 유휴로 두어
+            # 「관측 n분 전」을 붙인다. Azure SQL의 as_of처럼 늦는 것이 정상인 지표 시각에는 적용하지 않는다
+            old = name == "claude" and limit.observed_at is not None and now - limit.observed_at > idle_after[name]
+            row = {**asdict(limit), "source_state": "idle" if status.state == "ok" and old else status.state,
+                   "reset_passed": limit.reset_passed(now)}
             limits_by_key[limit.key] = row
             limits_by_source.setdefault(name, []).append(row)
         # 출처가 끊긴 채 자정을 넘기면 마지막 값은 어제 합계다. 오늘 합계에서 뺀다
