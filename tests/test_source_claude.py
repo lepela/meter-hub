@@ -43,6 +43,24 @@ class ClaudeParseTest(unittest.TestCase):
         r = claude.parse(FIXTURE, now=FIXTURE["now"])
         self.assertEqual(r.observed_at, max(v["last_obs_ts"] for v in FIXTURE["limits"].values()))
 
+    def test_observed_at_follows_recent_activity(self):
+        """Desktop 세션의 한도는 get_usage 호출 때만 들어온다. 토큰이 들어오는 동안 observed_at은 활동 시각을 따른다."""
+        p = {"now": 900, "last_activity_ts": 800, "limits": {"5h": {"pct": 5, "resets_at": 9999, "last_obs_ts": 100}}}
+        r = claude.parse(p, now=900)
+        self.assertEqual(r.observed_at, 800)
+        self.assertEqual(r.limits[0].observed_at, 100)
+
+    def test_observed_at_keeps_limit_observation_when_activity_is_older(self):
+        p = {"now": 900, "last_activity_ts": 50, "limits": {"5h": {"pct": 5, "resets_at": 9999, "last_obs_ts": 100}}}
+        self.assertEqual(claude.parse(p, now=900).observed_at, 100)
+
+    def test_observed_at_without_limits_is_activity(self):
+        self.assertEqual(claude.parse({"now": 900, "last_activity_ts": 800, "limits": {}}, now=900).observed_at, 800)
+
+    def test_null_activity_keeps_limit_observation(self):
+        p = {"now": 900, "last_activity_ts": None, "limits": {"5h": {"pct": 5, "resets_at": 9999, "last_obs_ts": 100}}}
+        self.assertEqual(claude.parse(p, now=900).observed_at, 100)
+
     def test_empty_snapshot_gives_empty_reading(self):
         r = claude.parse({"now": 5, "limits": {}}, now=5)
         self.assertEqual((r.limits, r.minute_tokens, r.today, r.observed_at), ([], None, None, None))

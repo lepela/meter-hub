@@ -60,6 +60,31 @@ class BuildStateTest(unittest.TestCase):
         s = self.build(runners, cfg=config(["ghcp:premium", "ghcp:month"]))
         self.assertEqual([l["key"] for l in s["limits"]], ["ghcp:month"])
 
+    def limit_row_state(self, source, age, state="ok"):
+        key = f"{source}:w"
+        runners = {source: FakeRunner(Reading(source, limits=[Limit(key, key, 10.0, NOW + 3600, NOW - age)]),
+                                      state=state)}
+        s = self.build(runners, cfg=config([key]))
+        self.assertEqual(s["limits_all"][0]["source_state"], s["limits"][0]["source_state"])
+        return s["limits"][0]["source_state"], s["sources"][source]["state"]
+
+    def test_old_limit_row_is_idle_while_source_is_ok(self):
+        """출처는 연결됨이어도 그 한도 값이 오래됐으면 줄에 「관측 n분 전」이 붙도록 줄만 유휴로 둔다."""
+        self.assertEqual(self.limit_row_state("claude", age=2040), ("idle", "ok"))
+
+    def test_fresh_limit_row_stays_ok(self):
+        self.assertEqual(self.limit_row_state("claude", age=60), ("ok", "ok"))
+
+    def test_azsql_row_is_not_judged_by_metric_time(self):
+        """Azure SQL의 as_of는 지표 시각이라 몇 시간 늦는 것이 정상이다(실측 6.5시간). 줄을 유휴로 두지 않는다."""
+        self.assertEqual(self.limit_row_state("azsql", age=23_460), ("ok", "ok"))
+
+    def test_other_source_row_follows_source_state(self):
+        self.assertEqual(self.limit_row_state("codex", age=2040), ("ok", "ok"))
+
+    def test_old_limit_row_stays_down_when_source_is_down(self):
+        self.assertEqual(self.limit_row_state("claude", age=2040, state="down"), ("down", "down"))
+
     def test_disabled_source_limits_are_dropped(self):
         cfg = config(["kimi:limit5h", "claude:5h"])
         next(x for x in cfg.sources if x.name == "kimi").enabled = False

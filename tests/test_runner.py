@@ -33,6 +33,21 @@ class SourceRunnerTest(unittest.TestCase):
         args.update(kw)
         return SourceRunner(**args)
 
+    def claude_state(self, activity_age):
+        """한도 관측은 34분 전, 최근 활동은 activity_age초 전인 Claude 출구의 신선도."""
+        now = 1_792_742_700
+        payload = {"now": now, "last_activity_ts": now - activity_age,
+                   "limits": {"5h": {"pct": 5, "resets_at": now + 3600, "last_obs_ts": now - 2040}}}
+        r = self.runner(clock=FakeClock(now), get_json=lambda url, timeout=10: payload)
+        r.poll_once()
+        return r.status().state
+
+    def test_claude_is_ok_while_tokens_flow_even_if_limit_observation_is_old(self):
+        self.assertEqual(self.claude_state(activity_age=10), "ok")
+
+    def test_claude_is_idle_when_activity_is_also_old(self):
+        self.assertEqual(self.claude_state(activity_age=1200), "idle")
+
     def test_three_failures_mark_down_and_success_recovers(self):
         calls = iter([FetchError("x")] * 3 + [CLAUDE_FIXTURE])
         r = self.runner(get_json=lambda url, timeout=10: _raise_or(next(calls)))
