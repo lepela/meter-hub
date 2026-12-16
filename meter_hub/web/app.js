@@ -33,7 +33,7 @@
 
     return {
       start() {
-        const es = new deps.EventSource("/stream");
+        const es = new deps.EventSource(deps.streamUrl || "/stream");
         es.addEventListener("state", e => onState(JSON.parse(e.data)));
         es.onerror = onError;
       },
@@ -52,18 +52,31 @@
     return LAYOUTS.includes(def) ? def : "a";
   }
 
-  window.MHApp = { create, pickLayout };
+  // 이 화면이 쓸 허브 주소·인자. 배경화면 껍데기는 허브 파일을 자기 페이지(file://)에 불러오므로
+  // window.MH_PAGE로 허브 주소와 인자를 넘긴다. 없으면 이 페이지의 주소를 쓴다
+  function pageInfo(cfg, loc) {
+    return {
+      base: cfg && cfg.base ? String(cfg.base).replace(/\/+$/, "") : "",
+      search: cfg && cfg.search != null ? cfg.search : loc.search,
+      wall: cfg && "wall" in cfg ? Boolean(cfg.wall) : loc.pathname === "/wall",
+    };
+  }
+
+  window.MHApp = { create, pickLayout, pageInfo };
   if (typeof EventSource === "undefined") return;     // 시험 환경
 
   const $ = id => document.getElementById(id);
   const started = Date.now() / 1000;
   let current = null, lastState = null;
 
+  const page = () => pageInfo(window.MH_PAGE, location);
+
   function render(state) {
     lastState = state;
     const layout = state.layout || {};
-    const extra = location.pathname === "/wall" ? ["w"] : [];
-    const pick = pickLayout(location.search, layout.default, layout.rotate_seconds || 0, Date.now() / 1000 - started,
+    const p = page();
+    const extra = p.wall ? ["w"] : [];
+    const pick = pickLayout(p.search, layout.default, layout.rotate_seconds || 0, Date.now() / 1000 - started,
                             extra);
     if (pick !== current) {
       $("app").className = "layout-" + pick;
@@ -78,11 +91,15 @@
     if (lastState && ((lastState.layout || {}).rotate_seconds || 0) > 0) render(lastState);
   }, 1000);
 
+  // 껍데기가 설정 변경(배치 등)을 알릴 때 마지막 상태로 다시 그린다
+  window.MHApp.refresh = () => { if (lastState) { current = null; render(lastState); } };
+
   create({
     render,
+    streamUrl: page().base + "/stream",
     setOffline: v => { $("offline").hidden = !v; },
     EventSource,
-    fetchState: () => fetch("/api/state", { cache: "no-store" }).then(r => r.json()),
+    fetchState: () => fetch(page().base + "/api/state", { cache: "no-store" }).then(r => r.json()),
     setInterval: (fn, ms) => setInterval(fn, ms),
     clearInterval: id => clearInterval(id),
   }).start();

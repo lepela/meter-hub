@@ -30,13 +30,17 @@ class WallpaperProjectTest(unittest.TestCase):
         self.assertIn("A·B·C에서만", self.props["position"]["text"])
         self.assertIn("W", next(o["label"] for o in self.props["layout"]["options"] if o["value"] == "w"))
 
-    def test_shell_loads_wall_in_iframe(self):
-        """Wallpaper Engine 2.9.0.50부터 배경화면 페이지가 다른 주소로 이동하지 못한다. /wall은 iframe으로 띄운다."""
-        self.assertIn('<iframe id="wall"', (SHELL / "index.html").read_text(encoding="utf-8"))
+    def test_shell_loads_hub_files_without_iframe_or_navigation(self):
+        """Wallpaper Engine 2.9.0.50부터 배경화면 페이지가 다른 주소로 이동하지 못하고, iframe 안의 /wall은 렌더러가
+        사라진다. 껍데기가 허브의 화면 파일을 직접 불러온다."""
+        html = (SHELL / "index.html").read_text(encoding="utf-8")
         shell = (SHELL / "shell.js").read_text(encoding="utf-8")
+        self.assertNotIn("<iframe", html.lower())
+        self.assertNotIn("iframe", shell.lower())
         self.assertNotIn("location.replace", shell)
         self.assertNotIn("location.href", shell)
-
+        for el in ('id="stage"', 'id="app"', 'id="offline"'):
+            self.assertIn(el, html)
 
 if __name__ == "__main__":
     unittest.main()

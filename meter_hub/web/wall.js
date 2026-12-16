@@ -53,9 +53,15 @@
     return { w: STAGE_W, h: arg(search, "layout") === "w" ? FULL_H : STAGE_H };
   }
 
+  // 껍데기(file://)에 들어가 있으면 껍데기가 넘긴 인자(window.MH_PAGE.search)를 읽는다
+  function pageSearch(cfg, loc) {
+    return cfg && cfg.search != null ? cfg.search : loc.search;
+  }
+
   function place() {
-    const size = stageSize(location.search);
-    const p = params(location.search);
+    const search = pageSearch(window.MH_PAGE, location);
+    const size = stageSize(search);
+    const p = params(search);
     const b = size.h === FULL_H ? fullBox(window.innerWidth, window.innerHeight)
                                 : box(window.innerWidth, window.innerHeight, p.scale, p.pos, p.pad);
     const stage = document.getElementById("stage");
@@ -83,14 +89,17 @@
     return base + pathname + query;
   }
 
-  window.MHWall = { params, box, fullBox, stageSize, queryFromProps, nextUrl };
+  window.MHWall = { params, box, fullBox, stageSize, queryFromProps, nextUrl, pageSearch, place };
   if (typeof location === "undefined") return;     // 시험 환경
-  window.wallpaperPropertyListener = {
-    applyUserProperties(props) {
-      const next = nextUrl(location.origin, location.pathname, location.search, props);
-      if (next) location.replace(next);
-    },
-  };
+  // 껍데기에 들어가 있으면 Wallpaper Engine 설정은 껍데기가 받는다
+  if (!(window.MH_PAGE && window.MH_PAGE.embedded)) {
+    window.wallpaperPropertyListener = {
+      applyUserProperties(props) {
+        const next = nextUrl(location.origin, location.pathname, location.search, props);
+        if (next) location.replace(next);
+      },
+    };
+  }
   window.addEventListener("resize", place);
   place();
 })();

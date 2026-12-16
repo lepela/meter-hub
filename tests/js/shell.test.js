@@ -29,56 +29,71 @@ test("껍데기 기본 배치는 W(배경화면 전체)", () => {
 
 // 껍데기 실행 시험: fetch·타이머·location을 가짜로 넣고 허브 확인 뒤 동작을 본다.
 // Wallpaper Engine 2.9.0.50부터 배경화면 페이지는 다른 주소로 이동하지 못한다(net::ERR_ABORTED).
-// 그래서 /wall은 iframe으로 불러온다.
+// iframe에 넣은 /wall은 잠깐 돌다가 렌더러가 사라졌다. 그래서 허브의 화면 파일을 이 페이지에 직접 불러온다.
 function boot(fetchImpl) {
   const timers = [];
   const moved = [];
-  const env = load(["shell.js"], {
+  let reloads = 0;
+  const extra = {
     fetch: fetchImpl,
     setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
     clearTimeout: () => {},
-    location: { replace: u => moved.push(u), set href(u) { moved.push(u); } },
-  }, SHELL);
-  const frame = env.document.getElementById("wall");
-  const sets = [];
-  let src;
-  Object.defineProperty(frame, "src", { get: () => src, set: v => { src = v; sets.push(v); } });
-  frame.hidden = true;
-  return { env, timers, moved, frame, sets, wait: env.document.getElementById("wait") };
+    location: { replace: u => moved.push(u), set href(u) { moved.push(u); }, reload: () => { reloads++; } },
+  };
+  const env = load(["shell.js"], extra, SHELL);
+  return { env, timers, moved, reloads: () => reloads, doc: env.document, win: env.window,
+           wait: env.document.getElementById("wait") };
 }
 const flush = () => new Promise(r => setImmediate(r));
+const srcs = doc => doc.body.children.filter(n => n.tagName === "script").map(n => n.src);
 
-test("허브가 응답하면 /wall을 iframe에 넣고 페이지는 이동하지 않는다", async () => {
+test("허브가 응답하면 허브의 화면 파일을 이 페이지에 순서대로 불러오고 이동하지 않는다", async () => {
   const b = boot(() => Promise.resolve({}));
   b.timers.shift().fn();
   await flush();
-  assert.equal(b.frame.src, "http://127.0.0.1:4340/wall?scale=90&pos=bc&layout=w");
-  assert.equal(b.frame.hidden, false);
+  const B = "http://127.0.0.1:4340/static/";
+  assert.deepEqual(srcs(b.doc), [B + "wall.js", B + "render.js", B + "layouts.js", B + "app.js"]);
+  assert.ok(b.doc.body.children.filter(n => n.tagName === "script").every(n => n.async === false));
+  assert.deepEqual(b.doc.head.children.map(n => [n.tagName, n.rel, n.href]),
+                   [["link", "stylesheet", B + "styles.css"]]);
+  assert.deepEqual(JSON.parse(JSON.stringify(b.win.MH_PAGE)),
+                   { base: "http://127.0.0.1:4340", search: "?scale=90&pos=bc&layout=w", wall: true, embedded: true });
   assert.equal(b.wait.hidden, true);
   assert.deepEqual(b.moved, []);
+  assert.ok(!b.doc.body.children.some(n => n.tagName === "iframe"));
 });
 
-test("설정이 바뀌면 iframe 주소를 바꾸고, 같은 값이면 다시 불러오지 않는다", async () => {
+test("불러온 뒤 설정이 바뀌면 인자만 바꿔 다시 그리고 파일은 다시 불러오지 않는다", async () => {
   const b = boot(() => Promise.resolve({}));
   b.timers.shift().fn();
   await flush();
-  const L = b.env.window.wallpaperPropertyListener;
-  L.applyUserProperties({ layout: { value: "w" } });
+  const calls = [];
+  b.win.MHWall = { place: () => calls.push("place") };
+  b.win.MHApp = { refresh: () => calls.push("refresh") };
+  b.win.wallpaperPropertyListener.applyUserProperties({ layout: { value: "a" }, scale: { value: 70 } });
   await flush();
-  assert.equal(b.sets.length, 1);
-  L.applyUserProperties({ layout: { value: "a" } });
-  await flush();
-  assert.deepEqual(b.sets, ["http://127.0.0.1:4340/wall?scale=90&pos=bc&layout=w",
-                            "http://127.0.0.1:4340/wall?scale=90&pos=bc&layout=a"]);
-  assert.deepEqual(b.moved, []);
+  assert.equal(b.win.MH_PAGE.search, "?scale=70&pos=bc&layout=a");
+  assert.deepEqual(calls, ["place", "refresh"]);
+  assert.equal(srcs(b.doc).length, 4);
+  assert.equal(b.reloads(), 0);
 });
 
-test("허브가 응답하지 않으면 iframe을 비워 두고 5초 뒤 다시 확인한다", async () => {
+test("불러온 뒤 허브 주소가 바뀌면 껍데기를 처음부터 다시 연다", async () => {
+  const b = boot(() => Promise.resolve({}));
+  b.timers.shift().fn();
+  await flush();
+  b.win.wallpaperPropertyListener.applyUserProperties({ huburl: { value: "http://127.0.0.1:4999" } });
+  await flush();
+  assert.equal(b.reloads(), 1);
+  assert.equal(srcs(b.doc).length, 4);
+});
+
+test("허브가 응답하지 않으면 아무것도 불러오지 않고 5초 뒤 다시 확인한다", async () => {
   const b = boot(() => Promise.reject(new TypeError("Failed to fetch")));
   b.timers.shift().fn();
   await flush();
-  assert.equal(b.frame.src, undefined);
-  assert.equal(b.frame.hidden, true);
+  assert.deepEqual(srcs(b.doc), []);
+  assert.equal(b.win.MH_PAGE, undefined);
   assert.match(b.wait.textContent, /meter-hub 대기 중/);
   assert.equal(b.timers.at(-1).ms, 5000);
 });
