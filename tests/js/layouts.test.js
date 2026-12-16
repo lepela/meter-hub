@@ -19,7 +19,7 @@ test("B안 한도 칩은 출처별로 묶고 출처 이름을 뺀 짧은 라벨�
 });
 
 test("B안 한도 칩: 리셋 경과는 「리셋됨」, 끊긴 출처는 down", () => {
-  const [g] = MH.groupLimits([lim("kimi:limit5h", "Kimi 5시간", 40, "down", { reset_passed: true })]);
+  const [g] = MH.groupLimits([lim("agy:5h", "agy 5시간", 40, "down", { reset_passed: true })]);
   assert.equal(g.value, "리셋됨");
   assert.equal(g.down, true);
 });
@@ -36,8 +36,8 @@ test("B안 한도 칩: 유휴 출처는 「관측 n분 전」을 쓴다", () => 
 
 test("B안 한도 칩: 값이 있던 출처가 끊기면 마지막 갱신 시각을 쓴다", () => {
   const last = NOW - 600;
-  const [g] = MH.groupLimits([lim("kimi:limit5h", "Kimi 5시간", 40, "down", { observed_at: NOW - 700 })],
-                             NOW, { kimi: { state: "down", last_success_at: last } });
+  const [g] = MH.groupLimits([lim("agy:5h", "agy 5시간", 40, "down", { observed_at: NOW - 700 })],
+                             NOW, { agy: { state: "down", last_success_at: last } });
   assert.equal(g.note, `끊김 · 마지막 ${hhmm(last)}`);
 });
 
@@ -49,8 +49,8 @@ test("C안 요약 줄은 API 환산이 Claude 전용 추정임을 쓴다", () =>
 
 test("C안 막대: 가장 큰 출처 기준 비율, 종류별 조각, 끝 숫자는 캐시 제외", () => {
   const rows = MH.typeBars({ claude: { input: 10, output: 30, cache_read: 50, cache_write: 10, requests: 1 },
-                             kimi: { input: 5, output: 5, cache_read: 40, cache_write: 0, requests: 1 } });
-  assert.deepEqual(plain(rows.map(r => [r.source, r.width, r.uncached])), [["claude", 100, 40], ["kimi", 50, 10]]);
+                             agy: { input: 5, output: 5, cache_read: 40, cache_write: 0, requests: 1 } });
+  assert.deepEqual(plain(rows.map(r => [r.source, r.width, r.uncached])), [["claude", 100, 40], ["agy", 50, 10]]);
   assert.deepEqual(plain(rows[0].parts.map(p => p.share)), [10, 30, 50, 10]);
 });
 
@@ -59,10 +59,10 @@ test("B안 칩: 무제한 한도는 「무제한」", () => {
   assert.deepEqual([g.title, g.value], ["GHCP 프리미엄", "무제한"]);
 });
 
-test("C안 막대 순서: Claude · Codex · Kimi · GHCP", () => {
+test("C안 막대 순서: Claude · Codex · agy · GHCP", () => {
   const t = { input: 1, output: 1, cache_read: 0, cache_write: 0, requests: 1 };
-  const rows = MH.typeBars({ ghcp: t, kimi: t, claude: t });
-  assert.deepEqual(plain(rows.map(r => r.source)), ["claude", "kimi", "ghcp"]);
+  const rows = MH.typeBars({ ghcp: t, agy: t, claude: t });
+  assert.deepEqual(plain(rows.map(r => r.source)), ["claude", "agy", "ghcp"]);
 });
 
 test("C안 막대: 값이 모두 0이면 폭 0", () => {
@@ -96,7 +96,7 @@ test("오늘 막대 끝 숫자: 캐시 포함 전체와 캐시 제외를 함께 
     minutes: { start_ts: NOW - 10800, bin_seconds: 60, series: {} }, rate_now: 0, rate_down: [],
     today: { by_source: { claude: { input: 1_000_000, output: 800_000, cache_read: 547_400_000, cache_write: 10_000_000 } },
              tokens: 1_800_000, requests: 1, cost_usd: 1, missing: [], stale: [] },
-    kimi_requests: null, limits: [], limits_all: [] });
+    limits: [], limits_all: [] });
   const text = document.getElementById("bars").textContent;
   assert.ok(text.includes("559.2M 전체 · 1.8M 캐시 제외"), text);
 });
@@ -104,12 +104,12 @@ test("오늘 막대 끝 숫자: 캐시 포함 전체와 캐시 제외를 함께 
 // ── W 배치(배경화면 전용, 스펙 §10) ──
 
 test("계측기 상태 칸: 출처 순서, 연결 문구, 다시 띄우기 문구", () => {
-  const cells = MH.statusCells({ kimi: { state: "idle", launch: { state: "waiting" } },
+  const cells = MH.statusCells({ agy: { state: "idle", launch: { state: "waiting" } },
                                  azsql: { state: "ok", launch: { state: "off" } },
                                  codex: { state: "down", launch: { state: "starting" } },
                                  ghcp: { state: "ok" } });
   assert.deepEqual(plain(cells.map(c => [c.source, c.stateText, c.launchText])),
-                   [["codex", "끊김", "다시 띄우는 중"], ["kimi", "연결됨 · 유휴", "꺼지면 다시 띄움"],
+                   [["codex", "끊김", "다시 띄우는 중"], ["agy", "연결됨 · 유휴", "꺼지면 다시 띄움"],
                     ["ghcp", "연결됨", "허브가 띄우지 않음"], ["azsql", "연결됨", "허브가 띄우지 않음"]]);
   const more = MH.statusCells({ claude: { state: "down", launch: { state: "stopped" } },
                                 codex: { state: "down", launch: { state: "port_busy" } } });
@@ -128,11 +128,10 @@ test("16줄을 넘으면 15줄과 「외 n개」", () => {
 
 function wState(extra = {}) {
   return { now: NOW, started_at: NOW - 600, layout: { default: "a", rotate_seconds: 0 },
-           sources: { claude: { state: "ok", launch: { state: "waiting" } }, kimi: { state: "idle", launch: { state: "off" } } },
+           sources: { claude: { state: "ok", launch: { state: "waiting" } }, agy: { state: "idle", launch: { state: "off" } } },
            minutes: { start_ts: NOW - 180 * 60, bin_seconds: 60, series: { claude: Array(180).fill(1) } },
            rate_now: 1, rate_down: [],
            today: { by_source: {}, tokens: 0, requests: 0, cost_usd: null, missing: [], stale: [] },
-           kimi_requests: null,
            limits: [lim("claude:5h", "설정 목록에만", 10)],
            limits_all: [lim("claude:7d", "전체 목록에만", 20)], ...extra };
 }

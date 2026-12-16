@@ -3,7 +3,7 @@
 
 # 화면에 보일 한도 창. 순서대로 그린다. 출처가 내지 않는 키는 빠진다.
 limits = ["claude:5h", "claude:7d", "codex:primary", "codex:secondary",
-          "kimi:limit5h", "kimi:monthTotal", "ghcp:premium", "ghcp:month", "azsql:prod"]
+          "agy:5h", "agy:7d", "ghcp:premium", "ghcp:month", "azsql:prod"]
 
 [server]
 port = 4340                 # 127.0.0.1에만 연다
@@ -29,10 +29,11 @@ sse_url = "http://127.0.0.1:8766/api/events"
 poll_seconds = 30
 idle_after = 600
 
-[sources.kimi]
+[sources.agy]
 enabled = true
-url = "http://127.0.0.1:8765/api/data"
-poll_seconds = 60
+url = "http://127.0.0.1:8768/api/snapshot"
+sse_url = "http://127.0.0.1:8768/stream"
+poll_seconds = 30
 idle_after = 600
 
 [sources.ghcp]                  # docs/contracts/ghcp-outlet.md
@@ -71,9 +72,9 @@ cwd = 'C:\work\99_코드\usage-monitor'
 command = ['C:\work\99_코드\usage_monitor_codex\.venv\Scripts\python.exe', '-m', 'usage_monitor_codex', 'serve']
 cwd = 'C:\work\99_코드\usage_monitor_codex'
 
-[sources.kimi.launch]
-command = ['C:\Users\lepel\AppData\Local\Programs\Python\Python312\pythonw.exe', '-m', 'usage_monitor_kimi', 'tray']
-cwd = 'C:\work\99_코드\usage_monitor_kimi'
+[sources.agy.launch]
+command = ['C:\Users\lepel\AppData\Local\Programs\Python\Python312\pythonw.exe', '-m', 'usage_monitor_agy', 'run']
+cwd = 'C:\work\99_코드\usage_monitor_agy'
 
 [sources.ghcp.launch]
 command = ['C:\Users\lepel\AppData\Local\Programs\Python\Python312\pythonw.exe', '-m', 'usage_monitor_ghcp', 'tray']

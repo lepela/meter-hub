@@ -6,7 +6,7 @@ from datetime import datetime
 
 @dataclass
 class Limit:
-    key: str                  # "claude:5h", "codex:primary", "kimi:limit5h", "azsql:prod"
+    key: str                  # "claude:5h", "codex:primary", "agy:5h", "azsql:prod"
     label: str
     used_pct: float | None    # 0~100
     resets_at: float | None   # epoch 초
@@ -41,7 +41,6 @@ class Reading:
     minute_tokens: Bins | None = None         # 1분 구간, 캐시 제외 입력+출력
     today: Today | None = None
     cost_today_usd: float | None = None
-    request_bins: Bins | None = None          # 10분 구간 요청 수
     today_since: float | None = None          # today 합계가 시작하는 그날 0시(epoch 초)
 
     def to_dict(self) -> dict:

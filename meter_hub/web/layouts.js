@@ -5,7 +5,7 @@
   const TYPES = ["input", "output", "cache_read", "cache_write"];
   const TYPE_NAMES = { input: "입력", output: "출력", cache_read: "캐시 읽기", cache_write: "캐시 쓰기" };
   const TYPE_ALPHA = { input: 1, output: 0.75, cache_read: 0.55, cache_write: 0.35 };
-  const ORDER = ["claude", "codex", "kimi", "ghcp"];
+  const ORDER = ["claude", "codex", "agy", "ghcp"];
   const $ = id => document.getElementById(id);
   const last = (arr, n) => (arr || []).slice(-n);
 
@@ -57,7 +57,7 @@
   }
 
   function stackedOf(state) {
-    return ["claude", "codex", "ghcp"].filter(k => (state.sources || {})[k]);
+    return ["claude", "codex", "agy", "ghcp"].filter(k => (state.sources || {})[k]);
   }
 
   function drawFlow(state, minutes, xLabels) {
@@ -66,12 +66,6 @@
     for (const k of stacked) { series[k] = last(state.minutes.series[k], minutes); states[k] = src[k].state; }
     MH.stackedArea($("area"), series, stacked, states, { xLabels });
     return stacked;
-  }
-
-  function drawKimi(state) {
-    const kimiState = ((state.sources || {}).kimi || {}).state;
-    MH.requestStrip($("strip"), state.kimi_requests, kimiState);
-    $("kimi-tag").textContent = kimiState === "down" ? "끊김" : "";
   }
 
   // 오늘 토큰 도구×종류 막대. C안과 W가 함께 쓴다. 끝 숫자는 캐시 포함 전체와 캐시 제외(스펙 §5)
@@ -109,9 +103,7 @@
   }
 
   const FLOW = `
-    <svg class="area" id="area"></svg>
-    <div class="strip-head"><span class="title">Kimi 요청 수 · 10분 · 최근 5시간</span><span class="tag" id="kimi-tag"></span></div>
-    <svg class="strip" id="strip"></svg>`;
+    <svg class="area" id="area"></svg>`;
   const LIMITS = `
     <section class="panel limits">
       <header class="panel-head"><span class="title">한도</span><span class="title">리셋까지</span></header>
@@ -130,7 +122,6 @@
       MH.kpis($("kpis"), state);
       MH.legend($("legend"), stackedOf(state), state.sources || {});
       drawFlow(state, 60, [[0, "-60분"], [30, "-30분"], [59, "지금"]]);
-      drawKimi(state);
       MH.limitList($("limits"), state.limits || [], state.now, state.sources || {});
     },
   };
@@ -149,7 +140,6 @@
       MH.legend($("legend"), stackedOf(state), state.sources || {});
       const n = (state.minutes.series.claude || state.minutes.series.codex || []).length || 180;
       drawFlow(state, n, [[0, "-3시간"], [60, "-2시간"], [120, "-1시간"], [n - 1, "지금"]]);
-      drawKimi(state);
       const since = $("since");
       since.textContent = state.started_at > state.minutes.start_ts ? `· 허브 시작 ${MH.fmtClock(state.started_at)} 이후` : "";
       const box = $("chips");
@@ -198,7 +188,7 @@
   };
 
   // ── W 배치(배경화면 전용, 스펙 §10). 1920×1200 무대 ──
-  const STATUS_ORDER = ["claude", "codex", "kimi", "ghcp", "azsql"];
+  const STATUS_ORDER = ["claude", "codex", "agy", "ghcp", "azsql"];
   const STATE_TEXT = { ok: "연결됨", idle: "연결됨 · 유휴", down: "끊김" };
   const LAUNCH_TEXT = { waiting: "꺼지면 다시 띄움", off: "허브가 띄우지 않음", starting: "다시 띄우는 중",
                         stopped: "다시 띄우기 멈춤", port_busy: "포트 사용 중" };
@@ -265,7 +255,6 @@
       MH.legend($("legend"), stackedOf(state), src);
       const n = (state.minutes.series.claude || state.minutes.series.codex || []).length || 180;
       drawFlow(state, n, [[0, "-3시간"], [60, "-2시간"], [120, "-1시간"], [n - 1, "지금"]]);
-      drawKimi(state);
       $("since").textContent = state.started_at > state.minutes.start_ts ? `· 허브 시작 ${MH.fmtClock(state.started_at)} 이후` : "";
       fillBars(state);
       const capped = capRows(state.limits_all || []);

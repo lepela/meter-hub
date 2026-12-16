@@ -1,9 +1,9 @@
 // 화면 그리기 보조. 전역 MH에 둔다. 배치 A·B·C가 함께 쓴다.
 (function () {
   const SVG = "http://www.w3.org/2000/svg";
-  const COLORS = { claude: "var(--claude)", codex: "var(--codex)", kimi: "var(--kimi)", ghcp: "var(--ghcp)",
+  const COLORS = { claude: "var(--claude)", codex: "var(--codex)", agy: "var(--agy)", ghcp: "var(--ghcp)",
                    azsql: "var(--azsql)" };
-  const NAMES = { claude: "Claude", codex: "Codex", kimi: "Kimi", ghcp: "GHCP", azsql: "Azure SQL" };
+  const NAMES = { claude: "Claude", codex: "Codex", agy: "agy", ghcp: "GHCP", azsql: "Azure SQL" };
 
   function fmtTokens(n) {
     if (n == null) return "—";
@@ -81,25 +81,6 @@
     labels.forEach(([i, text]) => {
       el("text", { x: x(i), y: h - 3, "text-anchor": i === 0 ? "start" : i === n - 1 ? "end" : "middle" }, svg)
         .textContent = text;
-    });
-  }
-
-  function requestStrip(svg, bins, state) {
-    const w = svg.clientWidth, h = svg.clientHeight;
-    svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
-    svg.textContent = "";
-    const left = 48;
-    if (!bins || !bins.values.some(v => v > 0)) {
-      el("text", { x: left, y: h / 2 + 4 }, svg).textContent = bins ? "최근 5시간 요청 없음" : "값 없음";
-      return;
-    }
-    const vals = bins.values, n = vals.length;
-    const max = Math.max(...vals, 1), bw = (w - left) / n;
-    el("text", { x: left - 8, y: 12, "text-anchor": "end" }, svg).textContent = String(max);
-    vals.forEach((v, i) => {
-      const bh = (v / max) * (h - 4);
-      el("rect", { x: left + i * bw + 1, y: h - bh, width: Math.max(bw - 2, 1), height: bh,
-                   fill: COLORS.kimi, "fill-opacity": state === "down" ? 0.25 : 0.85, rx: 2 }, svg);
     });
   }
 
@@ -196,7 +177,7 @@
     const pct = (cache, total) => (cache / total * 100).toFixed(1) + "%";
     let cache = 0, total = 0;
     const parts = [];
-    for (const k of ["claude", "codex", "kimi", "ghcp"]) {
+    for (const k of ["claude", "codex", "agy", "ghcp"]) {
       const v = (t.by_source || {})[k];
       if (!v) continue;
       const c = (v.cache_read || 0) + (v.cache_write || 0), all = c + (v.input || 0) + (v.output || 0);
@@ -228,6 +209,6 @@
       `<span class="sub${warn ? " warn" : ""}">${sub}</span></div>`).join("");
   }
 
-  window.MH = { NAMES, COLORS, node, fmtTokens, fmtUntil, fmtAgo, fmtPct, fmtClock, stackedArea, requestStrip,
+  window.MH = { NAMES, COLORS, node, fmtTokens, fmtUntil, fmtAgo, fmtPct, fmtClock, stackedArea,
                 legend, limitValue, limitNote, limitList, kpiItems, kpis, cacheShareItem };
 })();

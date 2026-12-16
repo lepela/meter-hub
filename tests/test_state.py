@@ -45,9 +45,9 @@ class BuildStateTest(unittest.TestCase):
 
     def test_limits_follow_config_order_and_skip_missing(self):
         runners = {"claude": FakeRunner(Reading("claude", limits=[lim("claude:5h")])),
-                   "kimi": FakeRunner(Reading("kimi", limits=[lim("kimi:limit5h")]))}
-        s = self.build(runners, cfg=config(["kimi:limit5h", "claude:5h", "azsql:prod"]))
-        self.assertEqual([l["key"] for l in s["limits"]], ["kimi:limit5h", "claude:5h"])
+                   "agy": FakeRunner(Reading("agy", limits=[lim("agy:5h")]))}
+        s = self.build(runners, cfg=config(["agy:5h", "claude:5h", "azsql:prod"]))
+        self.assertEqual([l["key"] for l in s["limits"]], ["agy:5h", "claude:5h"])
 
     def test_old_config_with_only_ghcp_premium_shows_month_row(self):
         """예전 기본 목록(ghcp:premium만)을 복사한 설정에서도 2판의 ghcp:month 줄이 그 자리에 보인다."""
@@ -86,10 +86,10 @@ class BuildStateTest(unittest.TestCase):
         self.assertEqual(self.limit_row_state("claude", age=2040, state="down"), ("down", "down"))
 
     def test_disabled_source_limits_are_dropped(self):
-        cfg = config(["kimi:limit5h", "claude:5h"])
-        next(x for x in cfg.sources if x.name == "kimi").enabled = False
+        cfg = config(["agy:5h", "claude:5h"])
+        next(x for x in cfg.sources if x.name == "agy").enabled = False
         runners = {"claude": FakeRunner(Reading("claude", limits=[lim("claude:5h")])),
-                   "kimi": FakeRunner(Reading("kimi", limits=[lim("kimi:limit5h")]))}
+                   "agy": FakeRunner(Reading("agy", limits=[lim("agy:5h")]))}
         self.assertEqual([l["key"] for l in self.build(runners, cfg=cfg)["limits"]], ["claude:5h"])
 
     def test_reset_passed_flag(self):
@@ -106,14 +106,14 @@ class BuildStateTest(unittest.TestCase):
 
     def test_today_totals_exclude_cache(self):
         runners = {"claude": FakeRunner(Reading("claude", today=Today(1, 2, 100, 100, 3), cost_today_usd=1.5)),
-                   "kimi": FakeRunner(Reading("kimi", today=Today(10, 20, 500, 0, 4)))}
+                   "agy": FakeRunner(Reading("agy", today=Today(10, 20, 500, 0, 4)))}
         t = self.build(runners)["today"]
         self.assertEqual((t["tokens"], t["requests"], t["cost_usd"]), (33, 7, 1.5))
-        self.assertEqual(t["by_source"]["kimi"]["cache_read"], 500)
+        self.assertEqual(t["by_source"]["agy"]["cache_read"], 500)
 
     def test_yesterdays_today_is_not_counted_after_midnight(self):
         midnight = local_midnight(NOW)
-        runners = {"kimi": FakeRunner(Reading("kimi", today=Today(100, 20, 0, 0, 3), today_since=midnight - 86400),
+        runners = {"agy": FakeRunner(Reading("agy", today=Today(100, 20, 0, 0, 3), today_since=midnight - 86400),
                                       state="down"),
                    "claude": FakeRunner(Reading("claude", today=Today(1, 2, 0, 0, 1), today_since=midnight))}
         t = self.build(runners)["today"]
@@ -124,16 +124,16 @@ class BuildStateTest(unittest.TestCase):
         runners = {"claude": FakeRunner(Reading("claude", today=Today(1, 1, 0, 0, 1), today_since=midnight)),
                    "codex": FakeRunner(Reading("codex", today=Today(2, 2, 0, 0, 1), today_since=midnight),
                                        state="down"),
-                   "kimi": FakeRunner(None, state="down"),
+                   "agy": FakeRunner(None, state="down"),
                    "azsql": FakeRunner(Reading("azsql"))}
         t = self.build(runners)["today"]
-        self.assertEqual((t["missing"], t["stale"]), (["kimi"], ["codex"]))
+        self.assertEqual((t["missing"], t["stale"]), (["agy"], ["codex"]))
 
     def test_disabled_source_is_not_missing(self):
         cfg = config()
-        next(x for x in cfg.sources if x.name == "kimi").enabled = False
+        next(x for x in cfg.sources if x.name == "agy").enabled = False
         runners = {"claude": FakeRunner(Reading("claude", today=Today(1, 1, 0, 0, 1))),
-                   "kimi": FakeRunner(None, state="down")}
+                   "agy": FakeRunner(None, state="down")}
         self.assertEqual(self.build(runners, cfg=cfg)["today"]["missing"], [])
 
     def test_rate_down_lists_down_stacked_sources(self):
@@ -162,36 +162,35 @@ class BuildStateTest(unittest.TestCase):
 
     def test_down_source_without_reading_keeps_placeholder_rows(self):
         runners = {"claude": FakeRunner(Reading("claude", limits=[lim("claude:5h")])),
-                   "kimi": FakeRunner(None, state="down")}
-        s = self.build(runners, cfg=config(["claude:5h", "kimi:limit5h", "kimi:monthTotal"]))
+                   "agy": FakeRunner(None, state="down")}
+        s = self.build(runners, cfg=config(["claude:5h", "agy:5h", "agy:7d"]))
         rows = [(l["key"], l["label"], l["used_pct"], l["source_state"]) for l in s["limits"]]
         self.assertEqual(rows, [("claude:5h", "claude:5h", 10.0, "ok"),
-                                ("kimi:limit5h", "Kimi · limit5h", None, "down"),
-                                ("kimi:monthTotal", "Kimi · monthTotal", None, "down")])
+                                ("agy:5h", "agy · 5h", None, "down"),
+                                ("agy:7d", "agy · 7d", None, "down")])
 
     def test_idle_source_without_reading_has_no_placeholder(self):
-        s = self.build({"kimi": FakeRunner(None, state="idle")}, cfg=config(["kimi:limit5h"]))
+        s = self.build({"agy": FakeRunner(None, state="idle")}, cfg=config(["agy:5h"]))
         self.assertEqual(s["limits"], [])
 
-    def test_kimi_requests_and_started_at(self):
-        runners = {"kimi": FakeRunner(Reading("kimi", request_bins=Bins(1000, 600, [3, 0])))}
-        s = self.build(runners)
-        self.assertEqual(s["kimi_requests"], {"start_ts": 1000, "bin_seconds": 600, "values": [3, 0]})
+    def test_started_at_and_no_request_strip(self):
+        s = self.build({"agy": FakeRunner(Reading("agy"))})
+        self.assertNotIn("kimi_requests", s)
         self.assertEqual(s["started_at"], NOW - 100)
         self.assertEqual(s["layout"], {"default": "a", "rotate_seconds": 0})
 
     def test_runner_without_reading(self):
         s = self.build({"codex": FakeRunner(None, state="idle")})
-        self.assertEqual((s["limits"], s["sources"]["codex"]["observed_at"], s["kimi_requests"]), ([], None, None))
+        self.assertEqual((s["limits"], s["sources"]["codex"]["observed_at"]), ([], None))
 
     def test_limits_all_lists_every_window_in_source_order(self):
-        runners = {"kimi": FakeRunner(Reading("kimi", limits=[lim("kimi:monthCode"), lim("kimi:limit5h")])),
+        runners = {"agy": FakeRunner(Reading("agy", limits=[lim("agy:7d:pro"), lim("agy:5h")])),
                    "codex": FakeRunner(Reading("codex", limits=[lim("codex:primary")])),
                    "claude": FakeRunner(Reading("claude", limits=[lim("claude:5h"), lim("claude:7d:fable"),
                                                                   lim("claude:7d")]))}
         s = self.build(runners)
         self.assertEqual([l["key"] for l in s["limits_all"]],
-                         ["claude:5h", "claude:7d:fable", "claude:7d", "codex:primary", "kimi:monthCode", "kimi:limit5h"])
+                         ["claude:5h", "claude:7d:fable", "claude:7d", "codex:primary", "agy:7d:pro", "agy:5h"])
         self.assertEqual(s["limits_all"][0]["source_state"], "ok")
 
     def test_limits_all_ignores_config_list(self):
@@ -201,15 +200,15 @@ class BuildStateTest(unittest.TestCase):
         self.assertEqual([l["key"] for l in s["limits_all"]], ["claude:5h", "claude:7d"])
 
     def test_limits_all_placeholder_for_down_source_without_reading(self):
-        s = self.build({"kimi": FakeRunner(None, state="down")})
-        self.assertEqual(s["limits_all"], [{"key": "kimi:", "label": "Kimi", "used_pct": None, "resets_at": None,
+        s = self.build({"agy": FakeRunner(None, state="down")})
+        self.assertEqual(s["limits_all"], [{"key": "agy:", "label": "agy", "used_pct": None, "resets_at": None,
                                             "observed_at": None, "source_state": "down", "reset_passed": False}])
 
     def test_limits_all_skips_disabled_and_idle_without_reading(self):
         cfg = config()
         next(x for x in cfg.sources if x.name == "codex").enabled = False
         runners = {"codex": FakeRunner(Reading("codex", limits=[lim("codex:primary")])),
-                   "kimi": FakeRunner(None, state="idle")}
+                   "agy": FakeRunner(None, state="idle")}
         self.assertEqual(self.build(runners, cfg=cfg)["limits_all"], [])
 
     def test_sources_carry_launch_status(self):

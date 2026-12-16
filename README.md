@@ -11,12 +11,13 @@
 | Claude | `127.0.0.1:4318` | `pythonw -m usage_monitor run` (`../usage-monitor`) |
 | Codex | `127.0.0.1:8766` | `.\.venv\Scripts\python.exe -m usage_monitor_codex serve` (`../usage_monitor_codex`) |
 | GHCP | `127.0.0.1:8767` | `pythonw -m usage_monitor_ghcp tray` (`../usage_monitor_ghcp`). 로그인 자동 실행은 그 계측기의 Run 값 `usage-monitor-ghcp`가 맡는다 |
-| Kimi | `127.0.0.1:8765` | `pythonw -m usage_monitor_kimi tray` (`../usage_monitor_kimi`). 쿼터는 Kimi Code 앱이 떠 있을 때만 갱신된다 |
+| agy | `127.0.0.1:8768` | `pythonw -m usage_monitor_agy run` (`../usage_monitor_agy`). Antigravity 한도는 `agy usage --json`으로 활동 중 5분, 유휴 30분마다 갱신된다 |
 | Azure SQL | `127.0.0.1:4328` | `pythonw run.pyw` (`../azsql-meter`). `az login`이 필요하다 |
 
 2026-10-27 기준 알려진 상태:
 
-- 로그인 자동 실행(HKCU Run)은 Claude(`UsageMonitor`)·Kimi(`usage-monitor-kimi`)·Azure SQL(`AzSqlMeter`)에만 있다. Codex·GHCP는 허브가 다시 띄운다(아래 절)
+- 로그인 자동 실행(HKCU Run)은 Claude(`UsageMonitor`)·agy(`UsageMonitorAgy`)·Azure SQL(`AzSqlMeter`)에 있다. Codex·GHCP는 허브가 다시 띄운다(아래 절)
+- (2026-12-16) Kimi를 빼고 agy로 바꿨다. Kimi 계측기의 Run 값 `usage-monitor-kimi`도 지웠다
 - (2026-10-25) `usage-monitor` 수신기가 4318에서 연결을 받지 못하는 문제가 있다(accept 실패, WinError 64). 수정은 `usage-monitor`의 별도 브랜치에 있다. 반영 전에는 Claude가 「끊김」이다
 
 ## 꺼진 계측기 다시 띄우기
@@ -73,13 +74,13 @@ Wallpaper Engine 설정 항목:
 
 크기를 55% 아래로 줄이면 작은 글자가 읽히지 않는다(1707px 폭 화면에서 약 6px).
 
-W는 배경화면 전용 배치다(스펙 §10). 1920×1200 무대를 화면에 맞춰 가운데 두고, 크기·위치 설정은 읽지 않는다. 왼쪽 150px은 바탕화면 아이콘, 아래 76px은 작업 표시줄 자리로 비운다. 숫자 4개, 계측기 상태(연결·다시 띄우기), 분당 토큰 3시간과 Kimi 요청, 오늘 도구×종류 막대, 한도 전체(설정의 `limits`와 상관없이 출처가 내는 창 전부, 16줄 넘으면 「외 n개」)를 한 화면에 보인다. 이미 설치한 배경화면을 W로 바꾸려면 `install-wallpaper`로 껍데기를 다시 복사하고 Wallpaper Engine에서 배치를 W로 고른다.
+W는 배경화면 전용 배치다(스펙 §10). 1920×1200 무대를 화면에 맞춰 가운데 두고, 크기·위치 설정은 읽지 않는다. 왼쪽 150px은 바탕화면 아이콘, 아래 76px은 작업 표시줄 자리로 비운다. 숫자 4개, 계측기 상태(연결·다시 띄우기), 분당 토큰 3시간, 오늘 도구×종류 막대, 한도 전체(설정의 `limits`와 상관없이 출처가 내는 창 전부, 16줄 넘으면 「외 n개」)를 한 화면에 보인다. 이미 설치한 배경화면을 W로 바꾸려면 `install-wallpaper`로 껍데기를 다시 복사하고 Wallpaper Engine에서 배치를 W로 고른다.
 
 ## 설정 (`config.toml`)
 
 `config.example.toml`을 복사해 고친다. 주요 키:
 
-- `limits`: 화면에 보일 한도 창과 순서(`claude:5h`, `codex:primary`, `kimi:monthTotal`, `azsql:prod` …)
+- `limits`: 화면에 보일 한도 창과 순서(`claude:5h`, `codex:primary`, `agy:7d`, `azsql:prod` …)
 - `[server] port`: 기본 4340
 - `[layout] default`(`a`·`b`·`c`), `rotate_seconds`(0이면 순환 안 함. 주소에 `layout`이 있으면 순환하지 않는다)
 - `[sources.<이름>]`: `enabled`·`url`·`sse_url`·`poll_seconds`·`idle_after`

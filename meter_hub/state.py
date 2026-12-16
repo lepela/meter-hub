@@ -8,14 +8,14 @@ from .config import Config
 from .history import MinuteBuffer
 from .model import local_midnight
 
-STACKED = ("claude", "codex", "ghcp")              # 분당 토큰 차트에 쌓는 출처
-TODAY_SOURCES = ("claude", "codex", "kimi", "ghcp")   # 오늘 합계를 내는 출처
+STACKED = ("claude", "codex", "agy", "ghcp")       # 분당 토큰 차트에 쌓는 출처
+TODAY_SOURCES = ("claude", "codex", "agy", "ghcp")    # 오늘 합계를 내는 출처
 RATE_MINUTES = 5
 NOTIFY_MIN_INTERVAL = 1.0
 
 
-SOURCE_ORDER = ("claude", "codex", "kimi", "ghcp", "azsql")   # W 배치 한도 전체의 출처 순서
-SOURCE_NAMES = {"claude": "Claude", "codex": "Codex", "kimi": "Kimi", "ghcp": "GHCP", "azsql": "Azure SQL"}
+SOURCE_ORDER = ("claude", "codex", "agy", "ghcp", "azsql")   # W 배치 한도 전체의 출처 순서
+SOURCE_NAMES = {"claude": "Claude", "codex": "Codex", "agy": "agy", "ghcp": "GHCP", "azsql": "Azure SQL"}
 
 
 #: 설정의 키가 응답에 없을 때 대신 쓸 키. GHCP 2판은 무제한 좌석에서 ghcp:premium 대신 ghcp:month만 낸다.
@@ -70,7 +70,7 @@ def build_state(runners: dict, buffers: dict, config: Config, now: float, starte
     idle_after = {s.name: s.idle_after for s in config.sources}
 
     sources, limits_by_key, limits_by_source, today_by_source = {}, {}, {}, {}
-    cost = kimi_requests = None
+    cost = None
     midnight = local_midnight(now)
     for name, runner in active.items():
         status, reading = runner.status(), runner.reading
@@ -93,8 +93,6 @@ def build_state(runners: dict, buffers: dict, config: Config, now: float, starte
             today_by_source[name] = asdict(reading.today)
         if name == "claude":
             cost = reading.cost_today_usd
-        if name == "kimi" and reading.request_bins is not None:
-            kimi_requests = asdict(reading.request_bins)
 
     # 오늘 합계가 일부만 담았는지: 값이 없는 출처(missing), 끊기기 전 값을 쓰는 출처(stale)
     today_sources = [n for n in TODAY_SOURCES if n in sources]
@@ -124,7 +122,6 @@ def build_state(runners: dict, buffers: dict, config: Config, now: float, starte
                   "tokens": sum(t["input"] + t["output"] for t in today_by_source.values()),
                   "requests": sum(t["requests"] for t in today_by_source.values()),
                   "cost_usd": cost, "missing": missing, "stale": stale},
-        "kimi_requests": kimi_requests,
     }
 
 

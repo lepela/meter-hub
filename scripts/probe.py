@@ -17,7 +17,7 @@ TIMEOUT = 10
 URLS = {
     "claude": "http://127.0.0.1:4318/api/snapshot",
     "codex": "http://127.0.0.1:8766/api/snapshot",
-    "kimi": "http://127.0.0.1:8765/api/data",
+    "agy": "http://127.0.0.1:8768/api/snapshot",
     "azsql": "http://127.0.0.1:4328/api/state",
 }
 
@@ -28,11 +28,7 @@ KEEP = {
         "account": {"stale": True, "observed_at": True},
         "timeseries_by_period": {"1h": True, "24h": True},
     },
-    "kimi": {
-        "generated_at": True,
-        "window5h": {"start": True, "end": True, "bin_ms": True, "bins": True, "ratio": True},
-        "daily": True, "quota": True,
-    },
+    "agy": {"now": True, "last_activity_ts": True, "limits": True, "burn": True, "today": True},
     "azsql": {
         "polled_at": True, "ok": True, "error": True,
         "databases": {k: True for k in (
