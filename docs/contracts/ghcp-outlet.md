@@ -27,7 +27,8 @@
     "used_requests": 0,
     "remaining_pct": 100,
     "reset_at": "2026-11-01T00:00:00Z",
-    "observed_at": 1792899990.0
+    "observed_at": 1792899990.0,
+    "source": "observed"
   },
   "minutes": {
     "start_ts": 1792896420,
@@ -70,7 +71,9 @@
 | `schema` | 늘 `"ghcp-outlet/2"`. 형식이 바뀌면 숫자를 올린다 |
 | `updated_at` | 계측기가 마지막으로 수집을 끝낸 시각(epoch 초) |
 | `observed_at` | 마지막 사용 기록(`session.usage_record`)의 시각. 기록이 없으면 `null` |
-| `quota` | 마지막 `quotaSnapshots.premium_interactions`. 관측이 없으면 `null`. `remaining_pct`는 **남은** %다. `unlimited`가 참이면 `remaining_pct`는 화면에 쓰지 않는다. `reset_at`은 ISO 8601. `observed_at`은 그 스냅샷이 남은 시각 |
+| `quota` | 프리미엄 요청 한도. 계측기 설정에 월 한도(`premium_entitlement`)가 있으면 그 값으로 만든다. 없으면 마지막 `quotaSnapshots.premium_interactions` 관측으로 만든다. 관측의 `reset_at`이 지났거나 관측이 없으면 `null`이다. `remaining_pct`는 **남은** %다. `unlimited`가 참이면 `remaining_pct`는 화면에 쓰지 않는다. `reset_at`은 ISO 8601 |
+| `quota.source` | `"observed"`(세션 기록의 관측) 또는 `"config"`(설정 한도) |
+| `quota.observed_at` | `observed`면 그 스냅샷이 남은 시각, `config`면 계측기가 값을 계산한 시각(`updated_at`과 같다) |
 | `minutes` | 최근 60분, 1분 구간. 배열 길이는 60. 값이 없는 칸은 0 |
 | `today` | 이 PC 시간 0시(`since_ts`)부터의 합계 |
 | `input` | **캐시 읽기·쓰기를 뺀 입력 토큰.** Copilot의 `inputTokens`는 캐시 쓰기를 포함한다(실측). 캐시 읽기 포함 여부는 계측기가 확인해서 뺀다 |
@@ -79,6 +82,16 @@
 | `requests` | `session.usage_record` 개수(호출 수) |
 | `premium_requests` | `cost`(요청 배수)의 합 |
 | `nano_aiu` | `copilotUsage.totalNanoAiu`의 합. AI 크레딧 = ÷10⁹ |
+
+`quota.source`가 `"config"`이면 값은 다음과 같다.
+
+| 필드 | 값 |
+|---|---|
+| `unlimited` | `false` |
+| `entitlement_requests` | 설정한 월 한도 |
+| `used_requests` | 이번 주기(매월 1일 00:00 UTC부터) 이 PC Copilot CLI의 `cost` 합. 소수 둘째 자리까지. 다른 PC·IDE·웹 사용분은 빠진다 |
+| `remaining_pct` | `100 − used_requests ÷ entitlement_requests × 100`. 0 아래로 내려가지 않는다. 소수 첫째 자리까지 |
+| `reset_at` | 다음 달 1일 00:00 UTC |
 
 `month`는 조직 월 크레딧 주기의 합계다. 주기는 매월 1일 00:00 UTC부터 다음 달 1일 00:00 UTC 전까지다. 관측이 없으면 `null`이다.
 
@@ -98,7 +111,7 @@
 | 판 | 바뀐 것 |
 |---|---|
 | `ghcp-outlet/1` | 처음 판. `quota`·`minutes`·`today` |
-| `ghcp-outlet/2` | 최상위에 `month`를 더했다. 나머지 필드는 1판과 같다. 이 좌석의 `quota`는 늘 무제한이라 한도 줄에 쓸 값이 없어서 더했다 |
+| `ghcp-outlet/2` | 최상위에 `month`를 더했다. 이 좌석의 `quota`는 늘 무제한이라 한도 줄에 쓸 값이 없어서 더했다. `quota`에 `source`를 더하고, 설정 한도와 지난 관측 처리를 정했다(2026-12-16). Copilot CLI 1.0.106부터 세션 기록에 `quotaSnapshots`가 없고, 계정이 개인 Copilot Pro로 바뀌어 11-27의 무제한 관측이 맞지 않게 됐다. 번호를 올리지 않았다. 계측기가 2판을 처음 낼 때 함께 정했고, 더한 필드는 meter-hub가 읽지 않아도 동작이 같다 |
 
 meter-hub는 1판 응답(`month` 없음)도 읽는다.
 
