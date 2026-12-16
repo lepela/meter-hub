@@ -8,7 +8,7 @@ from typing import Callable
 
 from . import fetch
 from .model import Reading
-from .sources import PARSERS
+from .sources import PARSERS, parser_for
 
 DOWN_AFTER_FAILURES = 3
 SSE_RETRY_SECONDS = 5
@@ -30,7 +30,7 @@ class SourceRunner:
         self.url, self.sse_url = url, sse_url
         self.poll_seconds, self.idle_after = poll_seconds, idle_after
         self._on_change, self._get_json, self._iter_sse, self._clock = on_change, get_json, iter_sse, clock
-        self._parse = PARSERS[name]
+        self._parse = parser_for(name)
         self._lock = threading.Lock()
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
@@ -86,7 +86,7 @@ class SourceRunner:
                 continue
             try:
                 for event, data in self._iter_sse(self.sse_url):
-                    if event in ("snapshot", "message"):
+                    if event in ("snapshot", "message", "outlet"):
                         self.handle_event(data)
                     if self._stop.is_set():
                         break
@@ -113,7 +113,7 @@ class FixtureRunner:
         self.reading: Reading | None = None
         if Path(path).is_file():
             payload = json.loads(Path(path).read_text(encoding="utf-8"))
-            self.reading = PARSERS[name](payload, clock())
+            self.reading = parser_for(name)(payload, clock())
 
     def status(self) -> SourceStatus:
         if self.reading is None:

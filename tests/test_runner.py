@@ -105,6 +105,21 @@ class SourceRunnerTest(unittest.TestCase):
         self.assertIsNotNone(r.reading)
 
 
+    def test_sse_outlet_event_uses_common_adapter(self):
+        from tests.test_source_outlet import PAYLOAD
+        stop = threading.Event()
+
+        def fake_sse(url, timeout=90):
+            yield "heartbeat", "{}"
+            yield "outlet", json.dumps(PAYLOAD)
+            stop.set()
+
+        r = self.runner(sse_url="http://127.0.0.1:4318/api/outlet/events", iter_sse=fake_sse,
+                        get_json=lambda url, **kw: _raise_or(FetchError("SSE 뒤 조회는 실패")))
+        r._stop = stop
+        r._loop()
+        self.assertEqual([l.key for l in r.reading.limits], ["claude:5h", "claude:premium"])
+
     def test_sse_loop_survives_unexpected_exception(self):
         stop = threading.Event()
         attempts = []
