@@ -30,8 +30,12 @@ class WallpaperProjectTest(unittest.TestCase):
         self.assertIn("A·B·C에서만", self.props["position"]["text"])
         self.assertIn("W", next(o["label"] for o in self.props["layout"]["options"] if o["value"] == "w"))
 
-    def test_shell_does_not_use_iframe(self):
-        self.assertNotIn("<iframe", (SHELL / "index.html").read_text(encoding="utf-8").lower())
+    def test_shell_loads_wall_in_iframe(self):
+        """Wallpaper Engine 2.9.0.50부터 배경화면 페이지가 다른 주소로 이동하지 못한다. /wall은 iframe으로 띄운다."""
+        self.assertIn('<iframe id="wall"', (SHELL / "index.html").read_text(encoding="utf-8"))
+        shell = (SHELL / "shell.js").read_text(encoding="utf-8")
+        self.assertNotIn("location.replace", shell)
+        self.assertNotIn("location.href", shell)
 
 
 if __name__ == "__main__":

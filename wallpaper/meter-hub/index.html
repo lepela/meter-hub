@@ -9,11 +9,14 @@
     position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
     color: #8a909c; font: 2.2vmin "Segoe UI", "Malgun Gothic", sans-serif;
   }
+  #wall { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  [hidden] { display: none !important; }
 </style>
 </head>
 <body>
-<!-- 화면은 허브(127.0.0.1:4340)의 /wall 이다. shell.js 가 허브를 확인하고 그 주소로 이동한다 -->
+<!-- 화면은 허브(127.0.0.1:4340)의 /wall 이다. shell.js 가 허브를 확인하고 아래 iframe 에 불러온다 -->
 <div id="wait">meter-hub 대기 중</div>
+<iframe id="wall" title="meter-hub" hidden></iframe>
 <script src="shell.js"></script>
 </body>
 </html>

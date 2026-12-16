@@ -26,3 +26,59 @@ test("껍데기 기본 배치는 W(배경화면 전체)", () => {
   assert.equal(S.DEFAULTS.layout, "w");
   assert.equal(S.wallUrl(S.DEFAULTS.base, S.DEFAULTS), "http://127.0.0.1:4340/wall?scale=90&pos=bc&layout=w");
 });
+
+// 껍데기 실행 시험: fetch·타이머·location을 가짜로 넣고 허브 확인 뒤 동작을 본다.
+// Wallpaper Engine 2.9.0.50부터 배경화면 페이지는 다른 주소로 이동하지 못한다(net::ERR_ABORTED).
+// 그래서 /wall은 iframe으로 불러온다.
+function boot(fetchImpl) {
+  const timers = [];
+  const moved = [];
+  const env = load(["shell.js"], {
+    fetch: fetchImpl,
+    setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
+    clearTimeout: () => {},
+    location: { replace: u => moved.push(u), set href(u) { moved.push(u); } },
+  }, SHELL);
+  const frame = env.document.getElementById("wall");
+  const sets = [];
+  let src;
+  Object.defineProperty(frame, "src", { get: () => src, set: v => { src = v; sets.push(v); } });
+  frame.hidden = true;
+  return { env, timers, moved, frame, sets, wait: env.document.getElementById("wait") };
+}
+const flush = () => new Promise(r => setImmediate(r));
+
+test("허브가 응답하면 /wall을 iframe에 넣고 페이지는 이동하지 않는다", async () => {
+  const b = boot(() => Promise.resolve({}));
+  b.timers.shift().fn();
+  await flush();
+  assert.equal(b.frame.src, "http://127.0.0.1:4340/wall?scale=90&pos=bc&layout=w");
+  assert.equal(b.frame.hidden, false);
+  assert.equal(b.wait.hidden, true);
+  assert.deepEqual(b.moved, []);
+});
+
+test("설정이 바뀌면 iframe 주소를 바꾸고, 같은 값이면 다시 불러오지 않는다", async () => {
+  const b = boot(() => Promise.resolve({}));
+  b.timers.shift().fn();
+  await flush();
+  const L = b.env.window.wallpaperPropertyListener;
+  L.applyUserProperties({ layout: { value: "w" } });
+  await flush();
+  assert.equal(b.sets.length, 1);
+  L.applyUserProperties({ layout: { value: "a" } });
+  await flush();
+  assert.deepEqual(b.sets, ["http://127.0.0.1:4340/wall?scale=90&pos=bc&layout=w",
+                            "http://127.0.0.1:4340/wall?scale=90&pos=bc&layout=a"]);
+  assert.deepEqual(b.moved, []);
+});
+
+test("허브가 응답하지 않으면 iframe을 비워 두고 5초 뒤 다시 확인한다", async () => {
+  const b = boot(() => Promise.reject(new TypeError("Failed to fetch")));
+  b.timers.shift().fn();
+  await flush();
+  assert.equal(b.frame.src, undefined);
+  assert.equal(b.frame.hidden, true);
+  assert.match(b.wait.textContent, /meter-hub 대기 중/);
+  assert.equal(b.timers.at(-1).ms, 5000);
+});
