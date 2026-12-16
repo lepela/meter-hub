@@ -1,0 +1,125 @@
+# 모델별 API 정가 (USD / 1M 토큰). 계측기 공통 출구 규격(meter-outlet.md) 5절의 정본이다.
+#
+# - 계측기는 이 파일을 자기 패키지에 복사해 쓰고, version을 출구의 prices_version에 적는다
+# - 키는 모델 이름 접두사다. 가장 길게 맞는 키를 쓴다. 앞 경로("ISV Foundry/" 등)는 떼고 찾는다
+# - 값: input · cache_read · cache_write · output. cache_write가 없으면 input과 같다
+# - since가 있으면 그 시각(UTC) 이후 호출에만 쓴다. 같은 키의 항목이 여럿이면 호출 시각에 맞는 가장 늦은 것을 쓴다
+# - 길이 구간 요금(긴 프롬프트 할증)은 넣지 않는다. 기본 구간 단가만 둔다
+# - 출처는 2026-12-16 웹 검색 결과다. 제조사 공식 표와 대조하지 못한 값은 source에 "집계"라고 적었다
+
+version = "2026-12-16"
+
+# ── Anthropic ─────────────────────────────────────────────
+[[models]]
+key = "claude-sonnet-5.5"
+input = 2.00
+cache_read = 0.10
+cache_write = 2.50
+output = 10.00
+source = "platform.claude.com/docs/en/about-claude/pricing"
+
+[[models]]
+key = "claude-haiku-5.5"
+input = 0.10
+cache_read = 0.01
+cache_write = 0.125
+output = 0.50
+source = "platform.claude.com/docs/en/about-claude/pricing (프롬프트 100K 이하 구간)"
+
+# ── OpenAI ────────────────────────────────────────────────
+[[models]]
+key = "gpt-6.1-sol"
+input = 2.00
+cache_read = 0.10
+cache_write = 2.50
+output = 10.00
+source = "집계: emergent.sh, layer3labs.io, morphllm.com"
+
+[[models]]
+key = "gpt-6.2-sol"
+input = 2.00
+cache_read = 0.10
+output = 10.00
+source = "집계: opentools.ai, requesty.ai"
+
+[[models]]
+key = "gpt-6-luna"
+input = 0.10
+cache_read = 0.01
+output = 0.50
+source = "집계: opentools.ai, techjacksolutions.com"
+
+[[models]]
+key = "gpt-6-astra"
+input = 10.00
+cache_read = 1.00
+output = 50.00
+source = "집계: cloudzero.com, benchlm.ai"
+
+[[models]]
+key = "gpt-5.6-terra"
+input = 2.00
+cache_read = 0.20
+output = 12.00
+source = "집계: api.foo (단일 출처)"
+
+# ── Google ────────────────────────────────────────────────
+[[models]]
+key = "gemini-4-argon"
+input = 2.00
+cache_read = 0.20
+output = 10.00
+source = "집계: apidog.com (2026-12-01 이전 소개가)"
+
+[[models]]
+key = "gemini-4-argon"
+since = "2026-12-01T00:00:00Z"
+input = 4.00
+cache_read = 0.20
+output = 20.00
+source = "집계: models.litellm.ai, apidog.com"
+
+[[models]]
+key = "gemini-4-neon"
+input = 3.00
+cache_read = 0.15
+output = 15.00
+source = "집계: dev.to/hopbase, toolcolumn.com"
+
+[[models]]
+key = "gemini-4-hydrogen"
+input = 1.50
+cache_read = 0.075
+output = 7.50
+source = "집계: dev.to/hopbase, toolcolumn.com"
+
+# ── Microsoft (GitHub Copilot 과금 단가. 별도 API 정가는 발표되지 않았다) ──
+[[models]]
+key = "mai-code-2"
+input = 0.50
+cache_read = 0.025
+output = 2.50
+source = "집계: felloai.com, productbuilder.net (Copilot 판촉가, 2027-05-17까지)"
+
+# ── 로컬 모델 (비용 0) ─────────────────────────────────────
+[[models]]
+key = "qwen3-coder"
+input = 0.0
+cache_read = 0.0
+output = 0.0
+source = "로컬 실행(Ollama)"
+
+# ── 단가를 찾지 못한 모델 ─────────────────────────────────
+# unpriced = true인 키에 가장 길게 맞으면 api_usd에 넣지 않고 unpriced_requests로 센다.
+# 짧은 키(mai-code-2 등)의 단가가 이름이 겹치는 다른 모델에 붙지 않게 막는다.
+[[models]]
+key = "mai-code-2-flash"
+unpriced = true
+
+[[models]]
+key = "mai-code-1.1-flash"
+unpriced = true
+
+[[models]]
+key = "codex-auto-review"
+unpriced = true
