@@ -96,3 +96,8 @@ test("무대 크기: W면 1920×1200, 그 밖은 1920×480", () => {
   assert.deepEqual(plain(W.stageSize("?layout=a")), { w: 1920, h: 480 });
   assert.deepEqual(plain(W.stageSize("")), { w: 1920, h: 480 });
 });
+
+test("껍데기에 들어가 있으면 MH_PAGE의 인자를 읽는다", () => {
+  assert.equal(W.pageSearch({ search: "?layout=w" }, { search: "" }), "?layout=w");
+  assert.equal(W.pageSearch(undefined, { search: "?layout=a" }), "?layout=a");
+});

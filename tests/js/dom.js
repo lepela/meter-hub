@@ -29,6 +29,8 @@ class FakeNode {
 function makeDocument() {
   const els = {};
   return {
+    head: new FakeNode("head"),
+    body: new FakeNode("body"),
     createElement: tag => new FakeNode(tag),
     createElementNS: (_ns, tag) => new FakeNode(tag),
     getElementById: id => els[id] || (els[id] = new FakeNode("div")),

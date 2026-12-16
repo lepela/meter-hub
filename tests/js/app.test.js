@@ -82,3 +82,29 @@ test("바 모니터 화면에서는 layout=w를 A로 보고, /wall에서만 W를
   for (const elapsed of [0, 10, 20, 35]) assert.notEqual(pick("", "a", 10, elapsed, ["w"]), "w");
   assert.equal(pick("", "w", 0, 0), "a");
 });
+
+test("껍데기가 넘긴 MH_PAGE가 없으면 이 페이지의 주소를 쓴다", () => {
+  const P = window.MHApp.pageInfo;
+  assert.deepEqual(JSON.parse(JSON.stringify(P(undefined, { pathname: "/wall", search: "?layout=w" }))),
+                   { base: "", search: "?layout=w", wall: true });
+  assert.deepEqual(JSON.parse(JSON.stringify(P(undefined, { pathname: "/", search: "" }))),
+                   { base: "", search: "", wall: false });
+});
+
+test("껍데기가 넘긴 MH_PAGE가 있으면 그 허브 주소와 인자를 쓴다", () => {
+  const P = window.MHApp.pageInfo;
+  assert.deepEqual(JSON.parse(JSON.stringify(P({ base: "http://127.0.0.1:4340/", search: "?layout=w", wall: true },
+                                               { pathname: "/C:/x/index.html", search: "" }))),
+                   { base: "http://127.0.0.1:4340", search: "?layout=w", wall: true });
+});
+
+test("SSE 주소는 streamUrl을 따른다(없으면 /stream)", () => {
+  let url = null;
+  class ES { constructor(u) { url = u; } addEventListener() {} }
+  const deps = { render() {}, setOffline() {}, EventSource: ES, fetchState: () => Promise.resolve({}),
+                 setInterval() {}, clearInterval() {} };
+  window.MHApp.create(deps).start();
+  assert.equal(url, "/stream");
+  window.MHApp.create({ ...deps, streamUrl: "http://127.0.0.1:4340/stream" }).start();
+  assert.equal(url, "http://127.0.0.1:4340/stream");
+});
