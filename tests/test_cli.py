@@ -23,7 +23,7 @@ class BuildHubTest(unittest.TestCase):
 
     def test_live_mode_builds_runners_for_enabled_sources_only(self):
         cfg = load_config(None)
-        next(s for s in cfg.sources if s.name == "kimi").enabled = False
+        next(s for s in cfg.sources if s.name == "agy").enabled = False
         hub = build_hub(cfg, None)
         self.assertEqual(sorted(hub.runners), ["azsql", "claude", "codex", "ghcp"])
         self.assertTrue(all(isinstance(r, SourceRunner) for r in hub.runners.values()))

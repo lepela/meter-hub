@@ -18,7 +18,7 @@ class PruneTest(unittest.TestCase):
                          {"databases": [{"key": "prod", "remaining_pct": 77.0}]})
 
     def test_keep_has_all_four_sources(self):
-        self.assertEqual(set(KEEP), {"claude", "codex", "kimi", "azsql"})
+        self.assertEqual(set(KEEP), {"claude", "codex", "agy", "azsql"})
 
 
 class SanitizeTest(unittest.TestCase):

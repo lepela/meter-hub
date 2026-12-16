@@ -3,10 +3,10 @@
 **단일 책임:** 이 PC에서 도는 사용량 계측기들의 출구를 읽어 1920×480 바 모니터 한 화면에 모아 보여 준다. 꺼진 계측기는 설정에 적힌 명령으로 다시 띄운다(2026-10-27 추가).
 
 **소유하지 않는 것**
-- 각 계측기의 수집·저장·한도 조회 → 각 계측기 폴더(`../usage-monitor`, `../usage_monitor_codex`, `../usage_monitor_kimi`, `../azsql-meter`, `../GhcpMeter`)
+- 각 계측기의 수집·저장·한도 조회 → 각 계측기 폴더(`../usage-monitor`, `../usage_monitor_codex`, `../usage_monitor_agy`, `../azsql-meter`, `../GhcpMeter`)
 - 계측기가 내보내지 않는 값을 만들어 내는 일 → 그 계측기 폴더에 출구 추가를 요청한다
-- 도구 설정 변경(Kimi Code `POST /config`·`/sessions/{id}/runtime` 등) → 이 폴더는 읽기만 한다
-- 계측기의 로그인 자동 실행 등록(HKCU Run 값 `UsageMonitor`·`usage-monitor-kimi`·`AzSqlMeter`) → 각 계측기 폴더
+- 도구 설정 변경 → 이 폴더는 읽기만 한다
+- 계측기의 로그인 자동 실행 등록(HKCU Run 값 `UsageMonitor`·`UsageMonitorAgy`·`AzSqlMeter`) → 각 계측기 폴더
 
 ## 정본 문서
 

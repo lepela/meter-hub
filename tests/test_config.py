@@ -21,9 +21,9 @@ class ConfigTest(unittest.TestCase):
     def test_defaults_when_no_file(self):
         c = load_config(None)
         self.assertEqual((c.port, c.layout_default, c.rotate_seconds), (4340, "a", 0))
-        self.assertEqual([s.name for s in c.sources], ["claude", "codex", "kimi", "ghcp", "azsql"])
+        self.assertEqual([s.name for s in c.sources], ["claude", "codex", "agy", "ghcp", "azsql"])
         self.assertEqual(c.limits, ["claude:5h", "claude:7d", "codex:primary", "codex:secondary",
-                                    "kimi:limit5h", "kimi:monthTotal", "ghcp:premium", "ghcp:month", "azsql:prod"])
+                                    "agy:5h", "agy:7d", "ghcp:premium", "ghcp:month", "azsql:prod"])
 
     def test_default_source_addresses(self):
         s = {x.name: x for x in load_config(None).sources}
@@ -31,8 +31,8 @@ class ConfigTest(unittest.TestCase):
                          ("http://127.0.0.1:4318/api/snapshot", "http://127.0.0.1:4318/stream"))
         self.assertEqual((s["codex"].url, s["codex"].sse_url),
                          ("http://127.0.0.1:8766/api/snapshot", "http://127.0.0.1:8766/api/events"))
-        self.assertEqual((s["kimi"].url, s["kimi"].sse_url, s["kimi"].poll_seconds),
-                         ("http://127.0.0.1:8765/api/data", None, 60))
+        self.assertEqual((s["agy"].url, s["agy"].sse_url, s["agy"].poll_seconds, s["agy"].idle_after),
+                         ("http://127.0.0.1:8768/api/snapshot", "http://127.0.0.1:8768/stream", 30, 600))
         self.assertEqual((s["ghcp"].url, s["ghcp"].sse_url, s["ghcp"].idle_after),
                          ("http://127.0.0.1:8767/api/snapshot", "http://127.0.0.1:8767/api/events", 600))
         self.assertEqual((s["azsql"].url, s["azsql"].poll_seconds, s["azsql"].idle_after),
@@ -42,9 +42,9 @@ class ConfigTest(unittest.TestCase):
         self.assertEqual(load_config(Path(self.tmp.name) / "nope.toml").port, 4340)
 
     def test_file_overrides_and_disables_source(self):
-        c = load_config(self.write('[layout]\ndefault = "c"\nrotate_seconds = 20\n[sources.kimi]\nenabled = false\n'))
+        c = load_config(self.write('[layout]\ndefault = "c"\nrotate_seconds = 20\n[sources.agy]\nenabled = false\n'))
         self.assertEqual((c.layout_default, c.rotate_seconds), ("c", 20))
-        self.assertFalse(next(s for s in c.sources if s.name == "kimi").enabled)
+        self.assertFalse(next(s for s in c.sources if s.name == "agy").enabled)
 
     def test_invalid_layout_falls_back_to_a(self):
         self.assertEqual(load_config(self.write('[layout]\ndefault = "z"\n')).layout_default, "a")
@@ -53,7 +53,7 @@ class ConfigTest(unittest.TestCase):
         """예시 파일은 실행 명령(launch)만 더한다. 나머지는 기본값과 같다."""
         example = load_config(Path(__file__).resolve().parents[1] / "config.example.toml")
         self.assertEqual(example.warnings, [])
-        self.assertEqual(sorted(s.name for s in example.sources if s.launch), ["claude", "codex", "ghcp", "kimi"])
+        self.assertEqual(sorted(s.name for s in example.sources if s.launch), ["agy", "claude", "codex", "ghcp"])
         self.assertEqual(replace(example, sources=[replace(s, launch=None) for s in example.sources]),
                          load_config(None))
 

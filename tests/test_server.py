@@ -19,7 +19,7 @@ class ServerTest(unittest.TestCase):
     def setUpClass(cls):
         captured = json.loads((FIXTURES / "_meta.json").read_text(encoding="utf-8"))["captured_at"]
         runners = {n: FixtureRunner(n, FIXTURES / f"{n}.json", clock=lambda: captured)
-                   for n in ("claude", "codex", "kimi", "azsql")}
+                   for n in ("claude", "codex", "agy", "azsql")}
         cls.hub = Hub(load_config(None), runners)
         cls.server = make_server(cls.hub, 0)
         threading.Thread(target=cls.server.serve_forever, daemon=True).start()
@@ -42,7 +42,7 @@ class ServerTest(unittest.TestCase):
     def test_api_state_returns_json(self):
         state = get_json(self.url("/api/state"))
         self.assertIn("limits", state)
-        self.assertEqual(sorted(state["sources"]), ["azsql", "claude", "codex", "kimi"])
+        self.assertEqual(sorted(state["sources"]), ["agy", "azsql", "claude", "codex"])
 
     def test_stream_sends_state_first(self):
         event, data = next(iter_sse(self.url("/stream"), timeout=5))

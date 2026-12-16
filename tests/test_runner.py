@@ -131,7 +131,7 @@ class FixtureRunnerTest(unittest.TestCase):
         self.assertEqual(r.reading.source, "claude")
 
     def test_fixture_runner_missing_file_is_down(self):
-        self.assertEqual(FixtureRunner("kimi", Path("nope.json")).status().state, "down")
+        self.assertEqual(FixtureRunner("agy", Path("nope.json")).status().state, "down")
 
 
 if __name__ == "__main__":

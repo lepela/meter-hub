@@ -30,19 +30,19 @@ test("범례는 상태에 있는 출처만 그린다(설정에서 끈 출처는 
 test("값이 있던 출처가 끊기면 한도 줄에 마지막 갱신 시각을 쓴다", () => {
   const box = new FakeNode("div");
   const last = NOW - 3600;
-  MH.limitList(box, [{ key: "kimi:limit5h", label: "Kimi 5시간", used_pct: 40, resets_at: NOW + 600,
+  MH.limitList(box, [{ key: "agy:5h", label: "agy 5시간", used_pct: 40, resets_at: NOW + 600,
                       observed_at: NOW - 3700, source_state: "down", reset_passed: false }],
-               NOW, { kimi: { state: "down", last_success_at: last } });
+               NOW, { agy: { state: "down", last_success_at: last } });
   assert.ok(box.textContent.includes(`끊김 · 마지막 ${hhmm(last)}`), box.textContent);
 });
 
 test("숫자 카드는 빠진 출처와 끊기기 전 값이 섞인 출처를 적는다", () => {
   const box = new FakeNode("div");
   MH.kpis(box, { rate_now: 10, rate_down: ["claude"],
-                 today: { tokens: 5, requests: 2, cost_usd: 1.5, missing: ["kimi"], stale: ["codex"] } });
+                 today: { tokens: 5, requests: 2, cost_usd: 1.5, missing: ["agy"], stale: ["codex"] } });
   const html = box.innerHTML;
   assert.ok(html.includes("끊김: Claude"), "분당 토큰 카드");
-  assert.ok(html.includes("빠짐: Kimi"), "오늘 합계 카드");
+  assert.ok(html.includes("빠짐: agy"), "오늘 합계 카드");
   assert.ok(html.includes("끊기기 전 값 포함: Codex"), "오늘 합계 카드");
 });
 
@@ -76,9 +76,9 @@ test("범례에 GHCP를 그린다", () => {
 
 test("한 번도 받지 못하고 끊긴 출처는 「끊김」만 쓴다", () => {
   const box = new FakeNode("div");
-  MH.limitList(box, [{ key: "kimi:limit5h", label: "Kimi · limit5h", used_pct: null, resets_at: null,
+  MH.limitList(box, [{ key: "agy:5h", label: "agy · 5h", used_pct: null, resets_at: null,
                       observed_at: null, source_state: "down", reset_passed: false }],
-               NOW, { kimi: { state: "down", last_success_at: null } });
+               NOW, { agy: { state: "down", last_success_at: null } });
   assert.ok(box.textContent.includes("끊김"));
   assert.ok(!box.textContent.includes("마지막"));
 });
@@ -124,14 +124,14 @@ test("오늘 합계 카드: 큰 숫자는 캐시 제외, 보조 문구에 캐시
 
 test("오늘 합계 카드: 빠진 출처가 있으면 경고 문구가 먼저", () => {
   const items = MH.kpiItems({ rate_now: 0, rate_down: [],
-    today: { by_source: {}, tokens: 0, requests: 0, cost_usd: null, missing: ["kimi"], stale: [] } });
-  assert.deepEqual([items[1][2], items[1][3]], ["빠짐: Kimi", true]);
+    today: { by_source: {}, tokens: 0, requests: 0, cost_usd: null, missing: ["agy"], stale: [] } });
+  assert.deepEqual([items[1][2], items[1][3]], ["빠짐: agy", true]);
 });
 
 test("오늘 캐시 비중: 도구를 합친 값과 도구별 값(값 있는 도구만, 출처 순서)", () => {
   const by_source = { codex: { input: 3_040_000, output: 370_000, cache_read: 28_500_000, cache_write: 0 },
                       claude: { input: 350_000, output: 1_600_000, cache_read: 629_900_000, cache_write: 10_500_000 },
-                      kimi: { input: 0, output: 0, cache_read: 0, cache_write: 0 } };
+                      agy: { input: 0, output: 0, cache_read: 0, cache_write: 0 } };
   const [title, value, sub, warn] = MH.cacheShareItem({ by_source, missing: [], stale: [] });
   assert.equal(title, "오늘 캐시 비중");
   assert.equal(value, "99.2%");
