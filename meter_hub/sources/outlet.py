@@ -18,12 +18,17 @@ def parse(payload: dict, now: float, name: str | None = None) -> Reading:
     source_label = payload.get("label") or name
     limits = [_limit(name, source_label, item) for item in payload.get("limits") or []]
 
-    minute_tokens = None
+    minute_tokens = minute_all = None
     m = payload.get("minutes")
     if m:
         s = m.get("series") or {}
+        step = int(m.get("bucket_seconds", 60))
         values = [safe_int(i) + safe_int(o) for i, o in zip(s.get("input") or [], s.get("output") or [])]
-        minute_tokens = Bins(int(m["start_ts"]), int(m.get("bucket_seconds", 60)), values)
+        minute_tokens = Bins(int(m["start_ts"]), step, values)
+        reads, writes = s.get("cache_read") or [], s.get("cache_write") or []
+        minute_all = Bins(int(m["start_ts"]), step, [v + safe_int(reads[i] if i < len(reads) else 0)
+                                                     + safe_int(writes[i] if i < len(writes) else 0)
+                                                     for i, v in enumerate(values)])
 
     today = cost = since = basis = None
     t = payload.get("today")
@@ -38,4 +43,5 @@ def parse(payload: dict, now: float, name: str | None = None) -> Reading:
 
     observed = to_epoch(payload.get("last_activity_at")) or to_epoch(payload.get("updated_at")) or now
     extra = payload.get("extra") if isinstance(payload.get("extra"), dict) else {}
-    return Reading(name, observed, limits, minute_tokens, today, cost, today_since=since, cost_basis=basis, extra=extra)
+    return Reading(name, observed, limits, minute_tokens, today, cost, today_since=since, cost_basis=basis, extra=extra,
+                   minute_tokens_all=minute_all)

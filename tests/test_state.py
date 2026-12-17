@@ -96,6 +96,13 @@ class BuildStateTest(unittest.TestCase):
         runners = {"claude": FakeRunner(Reading("claude", limits=[lim("claude:5h", resets_at=NOW - 1)]))}
         self.assertTrue(self.build(runners)["limits"][0]["reset_passed"])
 
+    def test_rate_now_with_cache_uses_its_own_buffer(self):
+        plain, full = MinuteBuffer(), MinuteBuffer()
+        plain.merge(Bins(NOW - 5 * 60, 60, [10, 10, 10, 10, 10, 0]))
+        full.merge(Bins(NOW - 5 * 60, 60, [500, 500, 500, 500, 500, 0]))
+        s = build_state({}, {"claude": plain}, config(), NOW, started_at=NOW - 100, buffers_all={"claude": full})
+        self.assertEqual((s["rate_now"], s["rate_now_all"]), (10, 500))
+
     def test_rate_now_excludes_current_minute(self):
         claude = MinuteBuffer()
         claude.merge(Bins(NOW - 5 * 60, 60, [10, 10, 10, 10, 10, 999]))

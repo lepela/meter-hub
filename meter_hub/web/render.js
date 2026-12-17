@@ -127,11 +127,12 @@
     return fmtPct(l.used_pct);
   }
 
-  // 한도 한 줄의 신선도 문구. A안 목록과 B안 칩이 함께 쓴다
+  // 한도 한 줄의 신선도 문구. A안 목록과 B안 칩이 함께 쓴다. 유휴 출처의 관측 시각은 30분이 넘었을 때만 적는다
+  const STALE_NOTE_SEC = 30 * 60;
   function limitNote(l, now, sources = {}) {
     const src = l.key.split(":")[0];
     if (l.source_state === "down") return downNote(src, sources);
-    if (l.source_state === "idle" && l.observed_at) return `관측 ${fmtAgo(l.observed_at, now)}`;
+    if (l.source_state === "idle" && l.observed_at && now - l.observed_at >= STALE_NOTE_SEC) return `관측 ${fmtAgo(l.observed_at, now)}`;
     return "";
   }
 
@@ -158,21 +159,22 @@
   // 출처 키를 표시 이름으로. 모르는 키는 버린다(innerHTML에 서버 문자열이 들어가지 않게)
   const names = keys => (keys || []).filter(k => NAMES[k]).map(k => NAMES[k]).join(", ");
 
-  // 일부 출처가 빠졌거나 끊기기 전 값이 섞였으면 경고 문구, 아니면 기본 문구
-  function partialNote(t, base) {
+  // 일부 출처가 빠졌거나 끊기기 전 값이 섞였으면 경고 문구, 아니면 base(짝이 되는 값이나 빈 문자열)
+  function partialNote(t, base = "") {
     const notes = [];
     if ((t.missing || []).length) notes.push(`빠짐: ${names(t.missing)}`);
     if ((t.stale || []).length) notes.push(`끊기기 전 값 포함: ${names(t.stale)}`);
     return notes.length ? [notes.join(" · "), true] : [base, false];
   }
 
-  // 오늘 캐시 포함 합계(입력 + 출력 + 캐시 읽기 + 캐시 쓰기). 큰 숫자는 캐시 제외이고 이 값은 보조 문구에만 쓴다(스펙 §5)
+  // 오늘 캐시 포함 합계(입력 + 출력 + 캐시 읽기 + 캐시 쓰기). 큰 숫자는 캐시 제외이고 이 값은 아래 줄에 쓴다
   function todayWithCache(t) {
     return Object.values(t.by_source || {}).reduce((sum, v) =>
       sum + ["input", "output", "cache_read", "cache_write"].reduce((a, k) => a + (v[k] || 0), 0), 0);
   }
 
-  // W 다섯째 숫자 카드: 오늘 캐시 비중 = (캐시 읽기 + 캐시 쓰기) ÷ 캐시 포함 합계(스펙 §5). [제목, 값, 보조 문구, 경고 여부]
+  // W 다섯째 숫자 카드: 캐시 비중 = (캐시 읽기 + 캐시 쓰기) ÷ 캐시 포함 합계.
+  // [제목, 값, 경고 문구(없으면 ""), 경고 여부, 출처별 [{source, pct}]]
   function cacheShareItem(t) {
     const pct = (cache, total) => (cache / total * 100).toFixed(1) + "%";
     let cache = 0, total = 0;
@@ -183,26 +185,24 @@
       const c = (v.cache_read || 0) + (v.cache_write || 0), all = c + (v.input || 0) + (v.output || 0);
       if (!all) continue;
       cache += c; total += all;
-      parts.push(`${NAMES[k]} ${pct(c, all)}`);
+      parts.push({ source: k, pct: pct(c, all) });
     }
-    return ["오늘 캐시 비중", total ? pct(cache, total) : "—", ...partialNote(t, parts.join(" · ") || "값 없음")];
+    return ["캐시 비중", total ? pct(cache, total) : "—", ...partialNote(t), parts];
   }
 
-  // 숫자 4개: [제목, 값, 보조 문구, 경고 여부]. A안 카드와 B안 칩이 함께 쓴다
+  // 숫자 4개: [제목, 값, 아래 줄, 경고 여부]. A안 카드와 B안 칩이 함께 쓴다.
+  // 아래 줄에는 짝이 되는 값(캐시 포함)이나 문제가 있을 때의 경고만 둔다. 설명 문구는 쓰지 않는다
   function kpiItems(state) {
     const t = state.today || {};
     const rateDown = state.rate_down || [];
     const costMissing = t.cost_missing || [];
-    const costSources = Object.keys(t.cost_by_source || {});
-    const costText = t.cost_usd == null ? "—" : (t.cost_estimated ? "≈" : "") + "$" + t.cost_usd.toFixed(2);
+    const rateAll = state.rate_now_all != null ? `캐시 포함 ${fmtTokens(state.rate_now_all)}` : "";
     return [
-      ["지금 분당 토큰", fmtTokens(state.rate_now),
-       ...(rateDown.length ? [`끊김: ${names(rateDown)}`, true] : ["5분 평균 · 캐시 제외", false])],
-      ["오늘 합계", fmtTokens(t.tokens), ...partialNote(t, `캐시 제외 · 포함 ${fmtTokens(todayWithCache(t))}`)],
-      ["API 환산", costText,
-       ...(costMissing.length ? [`비용 없음: ${names(costMissing)}`, true]
-         : [`${costSources.length}곳 합 · 정가 환산`, false])],
-      ["오늘 요청 수", (t.requests ?? 0).toLocaleString("en-US"), ...partialNote(t, "도구 4곳 합계")],
+      ["분당 토큰", fmtTokens(state.rate_now), ...(rateDown.length ? [`끊김: ${names(rateDown)}`, true] : [rateAll, false])],
+      ["오늘 토큰", fmtTokens(t.tokens), ...partialNote(t, `캐시 포함 ${fmtTokens(todayWithCache(t))}`)],
+      ["API 환산", t.cost_usd == null ? "—" : "$" + t.cost_usd.toFixed(2),
+       ...(costMissing.length ? [`비용 없음: ${names(costMissing)}`, true] : ["", false])],
+      ["오늘 요청", (t.requests ?? 0).toLocaleString("en-US"), ...partialNote(t)],
     ];
   }
 
