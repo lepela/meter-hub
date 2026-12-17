@@ -25,7 +25,7 @@ def parse(payload: dict, now: float, name: str | None = None) -> Reading:
         values = [safe_int(i) + safe_int(o) for i, o in zip(s.get("input") or [], s.get("output") or [])]
         minute_tokens = Bins(int(m["start_ts"]), int(m.get("bucket_seconds", 60)), values)
 
-    today = cost = since = None
+    today = cost = since = basis = None
     t = payload.get("today")
     if t:
         tok = t.get("tokens") or {}
@@ -33,7 +33,8 @@ def parse(payload: dict, now: float, name: str | None = None) -> Reading:
                       safe_int(tok.get("cache_write")), safe_int(t.get("requests")))
         usd = t.get("api_usd") or {}
         cost = usd.get("value") if isinstance(usd.get("value"), (int, float)) else None
+        basis = usd.get("basis") if cost is not None else None
         since = to_epoch(t.get("since_ts"))
 
     observed = to_epoch(payload.get("last_activity_at")) or to_epoch(payload.get("updated_at")) or now
-    return Reading(name, observed, limits, minute_tokens, today, cost, today_since=since)
+    return Reading(name, observed, limits, minute_tokens, today, cost, today_since=since, cost_basis=basis)

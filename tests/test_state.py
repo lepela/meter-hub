@@ -111,6 +111,22 @@ class BuildStateTest(unittest.TestCase):
         self.assertEqual((t["tokens"], t["requests"], t["cost_usd"]), (33, 7, 1.5))
         self.assertEqual(t["by_source"]["agy"]["cache_read"], 500)
 
+    def test_source_dashboard_is_meter_base_url(self):
+        runners = {"codex": FakeRunner(Reading("codex"))}
+        s = self.build(runners)
+        self.assertEqual(s["sources"]["codex"]["dashboard"], "http://127.0.0.1:8766/")
+
+    def test_cost_by_source_keeps_claude_only_total(self):
+        runners = {"claude": FakeRunner(Reading("claude", today=Today(1, 2, 0, 0, 3), cost_today_usd=1.5,
+                                                cost_basis="reported")),
+                   "codex": FakeRunner(Reading("codex", today=Today(1, 1, 0, 0, 1), cost_today_usd=0.25,
+                                               cost_basis="estimated")),
+                   "agy": FakeRunner(Reading("agy", today=Today(1, 1, 0, 0, 1)))}
+        t = self.build(runners)["today"]
+        self.assertEqual(t["cost_usd"], 1.5)                    # 키오스크 화면은 지금처럼 Claude 값만 쓴다
+        self.assertEqual(t["cost_by_source"], {"claude": {"usd": 1.5, "basis": "reported"},
+                                               "codex": {"usd": 0.25, "basis": "estimated"}})
+
     def test_yesterdays_today_is_not_counted_after_midnight(self):
         midnight = local_midnight(NOW)
         runners = {"agy": FakeRunner(Reading("agy", today=Today(100, 20, 0, 0, 3), today_since=midnight - 86400),

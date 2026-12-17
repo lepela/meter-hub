@@ -1,6 +1,7 @@
 """러너들의 값을 화면 상태 하나로 합친다."""
 import queue
 import threading
+import urllib.parse
 import time
 from dataclasses import asdict
 
@@ -62,14 +63,22 @@ def _all_limit_rows(limits_by_source: dict, sources: dict) -> list[dict]:
     return rows
 
 
+def _base_url(url: str) -> str | None:
+    """계측기 출구 주소의 첫 화면(scheme://host:port/). 허브 위젯이 출처 칸을 누를 때 연다."""
+    parts = urllib.parse.urlsplit(url or "")
+    return f"{parts.scheme}://{parts.netloc}/" if parts.scheme and parts.netloc else None
+
+
 def build_state(runners: dict, buffers: dict, config: Config, now: float, started_at: float,
                 launch_status=None) -> dict:
     """launch_status(name) -> dict: 출처별 다시 띄우기 상태(launcher.Supervisor.status). 없으면 모두 off."""
     disabled = {s.name for s in config.sources if not s.enabled}
     active = {name: r for name, r in runners.items() if name not in disabled}
     idle_after = {s.name: s.idle_after for s in config.sources}
+    dashboards = {s.name: _base_url(s.url) for s in config.sources}
 
     sources, limits_by_key, limits_by_source, today_by_source = {}, {}, {}, {}
+    cost_by_source = {}
     cost = None
     midnight = local_midnight(now)
     for name, runner in active.items():
@@ -77,7 +86,8 @@ def build_state(runners: dict, buffers: dict, config: Config, now: float, starte
         sources[name] = {"state": status.state, "failures": status.failures,
                          "last_success_at": status.last_success_at,
                          "observed_at": reading.observed_at if reading else None,
-                         "launch": launch_status(name) if launch_status else dict(LAUNCH_OFF)}
+                         "launch": launch_status(name) if launch_status else dict(LAUNCH_OFF),
+                         "dashboard": dashboards.get(name)}
         if reading is None:
             continue
         for limit in reading.limits:
@@ -91,6 +101,8 @@ def build_state(runners: dict, buffers: dict, config: Config, now: float, starte
         # 출처가 끊긴 채 자정을 넘기면 마지막 값은 어제 합계다. 오늘 합계에서 뺀다
         if reading.today is not None and (reading.today_since is None or reading.today_since >= midnight):
             today_by_source[name] = asdict(reading.today)
+            if reading.cost_today_usd is not None:
+                cost_by_source[name] = {"usd": reading.cost_today_usd, "basis": reading.cost_basis}
         if name == "claude":
             cost = reading.cost_today_usd
 
@@ -121,7 +133,7 @@ def build_state(runners: dict, buffers: dict, config: Config, now: float, starte
         "today": {"by_source": today_by_source,
                   "tokens": sum(t["input"] + t["output"] for t in today_by_source.values()),
                   "requests": sum(t["requests"] for t in today_by_source.values()),
-                  "cost_usd": cost, "missing": missing, "stale": stale},
+                  "cost_usd": cost, "cost_by_source": cost_by_source, "missing": missing, "stale": stale},
     }
 
 

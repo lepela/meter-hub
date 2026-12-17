@@ -1,0 +1,303 @@
+"""허브 위젯 창과 트레이 아이콘. 실행: pythonw widget.pyw (또는 python -m meter_hub widget)
+
+허브 서버(4340)가 내주는 /widget 을 테두리 없는 항상-위 창 하나에 띄운다. 계측기마다 따로 띄우던 위젯을 대신한다.
+- 허브가 응답할 때까지 "대기 중" 화면을 보이고 3초마다 다시 확인한다
+- 창 위치·구성(mini | m | l)·투명도·보임 여부를 %LOCALAPPDATA%\\meter-hub\\widget.json 에 기억한다
+- 창 높이는 페이지(hub-widget.js)가 내용에 맞춰 알려 준다. 여기서는 모니터 배율을 곱해 맞춘다
+- × 버튼과 트레이 메뉴는 창을 숨기기만 한다. 끝내기는 트레이 메뉴에서
+
+이 모듈은 pywebview·pystray·Pillow가 있어야 한다. 허브 서버(serve)는 이것들 없이 돈다.
+창 위치·크기는 pywebview가 아니라 Win32 API로 다룬다(테두리 없는 창의 크기·배율 처리가 맞지 않는다).
+"""
+import ctypes
+import json
+import os
+import threading
+import time
+import urllib.request
+import webbrowser
+from ctypes import wintypes
+from pathlib import Path
+
+HOME = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "meter-hub"
+STATE_PATH = HOME / "widget.json"
+TITLE = "Meter Hub"
+DEFAULTS = {"size": "m", "w": 320, "h": 400, "x": None, "y": None, "visible": True, "opacity": 100}
+OPACITY_LEVELS = (100, 85, 70, 55, 40)
+MARGIN = 16
+BACKGROUND = "#14191f"
+WAIT_HTML = (
+    f"<body style='margin:0;background:{BACKGROUND};color:#98a7b6;font:13px system-ui,\"Malgun Gothic\";"
+    "display:flex;align-items:center;justify-content:center;height:100vh'>meter-hub 허브 대기 중</body>"
+)
+
+user32 = ctypes.windll.user32 if os.name == "nt" else None
+SWP_NOSIZE, SWP_NOMOVE, SWP_NOZORDER, SWP_NOACTIVATE = 0x1, 0x2, 0x4, 0x10
+GWL_EXSTYLE, WS_EX_TOOLWINDOW, WS_EX_APPWINDOW, WS_EX_LAYERED = -20, 0x80, 0x40000, 0x80000
+LWA_ALPHA, SW_HIDE, SW_SHOWNA, WM_CLOSE = 0x2, 0, 8, 0x0010
+
+
+class MONITORINFO(ctypes.Structure):
+    _fields_ = [("cbSize", wintypes.DWORD), ("rcMonitor", wintypes.RECT),
+                ("rcWork", wintypes.RECT), ("dwFlags", wintypes.DWORD)]
+
+
+def _setup_win32():
+    user32.GetWindowLongPtrW.restype = ctypes.c_ssize_t
+    user32.GetWindowLongPtrW.argtypes = [wintypes.HWND, ctypes.c_int]
+    user32.SetWindowLongPtrW.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_ssize_t]
+    user32.MonitorFromPoint.argtypes = [wintypes.POINT, wintypes.DWORD]
+    user32.MonitorFromPoint.restype = wintypes.HANDLE
+    user32.MonitorFromWindow.argtypes = [wintypes.HWND, wintypes.DWORD]
+    user32.MonitorFromWindow.restype = wintypes.HANDLE
+    user32.SetLayeredWindowAttributes.argtypes = [wintypes.HWND, wintypes.DWORD, ctypes.c_ubyte, wintypes.DWORD]
+
+
+# ── 설정 ─────────────────────────────────────────────
+_STATE_LOCK = threading.Lock()
+
+
+def load_state(path: Path | None = None) -> dict:
+    path = path or STATE_PATH
+    try:
+        return {**DEFAULTS, **json.loads(path.read_text(encoding="utf-8"))}
+    except (OSError, ValueError):
+        return dict(DEFAULTS)
+
+
+def save_state(state: dict, path: Path | None = None) -> None:
+    """여러 스레드(트레이·페이지·창 이동)가 함께 저장한다. 잠그고 임시 파일을 한 번에 바꾼다."""
+    path = path or STATE_PATH
+    with _STATE_LOCK:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_name(f"{path.stem}.{os.getpid()}.{threading.get_ident()}.tmp")
+        tmp.write_text(json.dumps(state), encoding="utf-8")
+        os.replace(tmp, path)
+
+
+def keep_inside(x, y, w, h, work):
+    """창이 작업 영역(왼, 위, 오른, 아래) 밖으로 나가면 안으로 당긴다. 화면보다 크면 위·왼쪽을 맞춘다."""
+    left, top, right, bottom = work
+    return max(left, min(x, right - w)), max(top, min(y, bottom - h))
+
+
+def clamp_opacity(percent) -> int:
+    return max(30, min(100, int(percent)))
+
+
+# ── Win32 창 다루기 ───────────────────────────────────
+def find_hwnd():
+    found, pid = [], os.getpid()
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def visit(hwnd, _):
+        owner = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(owner))
+        if owner.value == pid and user32.IsWindowVisible(hwnd):
+            buf = ctypes.create_unicode_buffer(64)
+            user32.GetWindowTextW(hwnd, buf, 64)
+            if buf.value == TITLE:
+                found.append(hwnd)
+                return False
+        return True
+
+    user32.EnumWindows(visit, 0)
+    return found[0] if found else None
+
+
+def window_pos(hwnd):
+    r = wintypes.RECT()
+    user32.GetWindowRect(hwnd, ctypes.byref(r))
+    return r.left, r.top
+
+
+def fit_size(hwnd, w_css, h_css):
+    """창이 놓인 모니터의 배율로 크기를 정하고, 넘치면 그 모니터의 작업 영역 안으로 옮긴다."""
+    scale = user32.GetDpiForWindow(hwnd) / 96
+    w, h = round(w_css * scale), round(h_css * scale)
+    user32.SetWindowPos(hwnd, None, 0, 0, w, h, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE)
+    info = MONITORINFO()
+    info.cbSize = ctypes.sizeof(info)
+    monitor = user32.MonitorFromWindow(hwnd, 2)
+    if not monitor or not user32.GetMonitorInfoW(wintypes.HANDLE(monitor), ctypes.byref(info)):
+        return
+    x, y = window_pos(hwnd)
+    work = info.rcWork
+    nx, ny = keep_inside(x, y, w, h, (work.left, work.top, work.right, work.bottom))
+    if (nx, ny) != (x, y):
+        user32.SetWindowPos(hwnd, None, nx, ny, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE)
+
+
+def default_position(hwnd, w_css, h_css):
+    area = wintypes.RECT()
+    user32.SystemParametersInfoW(0x30, 0, ctypes.byref(area), 0)       # SPI_GETWORKAREA
+    user32.SetWindowPos(hwnd, None, area.left, area.top, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE)
+    scale = user32.GetDpiForWindow(hwnd) / 96
+    return area.right - round(w_css * scale) - MARGIN, area.bottom - round(h_css * scale) - MARGIN
+
+
+def hide_from_taskbar(hwnd):
+    style = user32.GetWindowLongPtrW(hwnd, GWL_EXSTYLE)
+    user32.ShowWindow(hwnd, SW_HIDE)
+    user32.SetWindowLongPtrW(hwnd, GWL_EXSTYLE, (style | WS_EX_TOOLWINDOW) & ~WS_EX_APPWINDOW)
+    user32.ShowWindow(hwnd, SW_SHOWNA)
+
+
+def apply_opacity(hwnd, percent):
+    style = user32.GetWindowLongPtrW(hwnd, GWL_EXSTYLE)
+    user32.SetWindowLongPtrW(hwnd, GWL_EXSTYLE, style | WS_EX_LAYERED)
+    user32.SetLayeredWindowAttributes(hwnd, 0, round(255 * clamp_opacity(percent) / 100), LWA_ALPHA)
+
+
+# ── 페이지가 부르는 함수 ──────────────────────────────
+class Api:
+    """밑줄로 시작하지 않는 속성은 pywebview가 페이지에 노출하려고 훑으므로 상태는 밑줄 이름으로 둔다."""
+
+    def __init__(self, state, base):
+        self._state, self._base, self._hwnd, self._window = state, base, None, None
+        self._on_visibility = None              # 트레이 메뉴의 체크 표시를 다시 그리게 한다
+
+    def set_size(self, size, w, h):
+        self._state.update(size=size, w=int(w), h=int(h))
+        if self._hwnd:
+            fit_size(self._hwnd, int(w), int(h))
+        save_state(self._state)
+
+    def set_opacity(self, percent):
+        self._state["opacity"] = clamp_opacity(percent)
+        if self._hwnd:
+            apply_opacity(self._hwnd, self._state["opacity"])
+        save_state(self._state)
+        return self._state["opacity"]
+
+    def get_state(self):
+        return {"size": self._state["size"], "opacity": self._state.get("opacity", 100)}
+
+    def open_url(self, url):
+        if isinstance(url, str) and url.startswith(("http://127.0.0.1:", "http://localhost:")):
+            webbrowser.open(url)
+
+    def close(self):
+        self._set_visible(False)
+
+    def _set_visible(self, visible):
+        self._state["visible"] = bool(visible)
+        save_state(self._state)
+        if self._hwnd:
+            user32.ShowWindow(self._hwnd, SW_SHOWNA if visible else SW_HIDE)
+        if self._on_visibility:
+            self._on_visibility()
+
+
+def _run(window, api, state, stop):
+    """창이 뜬 뒤: 위치·크기·투명도 맞춤 → 허브 대기 → 위젯 페이지 로드."""
+    hwnd = None
+    for _ in range(100):
+        hwnd = find_hwnd()
+        if hwnd:
+            break
+        time.sleep(0.05)
+    if hwnd:
+        api._hwnd = hwnd
+        hide_from_taskbar(hwnd)
+        x, y = state["x"], state["y"]
+        saved_ok = x is not None and y is not None and user32.MonitorFromPoint(wintypes.POINT(x, y), 0)
+        if not saved_ok:
+            x, y = default_position(hwnd, state["w"], state["h"])
+        user32.SetWindowPos(hwnd, None, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE)
+        fit_size(hwnd, state["w"], state["h"])
+        apply_opacity(hwnd, state.get("opacity", 100))
+        if not state.get("visible", True):
+            user32.ShowWindow(hwnd, SW_HIDE)
+    while not stop.is_set():
+        try:
+            urllib.request.urlopen(api._base + "/api/state", timeout=3).close()
+            break
+        except OSError:
+            stop.wait(3)
+    if not stop.is_set():
+        window.load_url(f"{api._base}/widget?size={state['size']}")
+
+
+def _tray_image():
+    """출처 네 색을 사분면으로 나눈 원. 따로 그림 파일을 두지 않는다."""
+    from PIL import Image, ImageDraw
+    img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    for i, color in enumerate(("#d97757", "#19a974", "#5b7cfa", "#a77bf3")):
+        d.pieslice((4, 4, 60, 60), -90 + i * 90, i * 90, fill=color)
+    d.ellipse((22, 22, 42, 42), fill="#14191f")
+    return img
+
+
+def _tray(api, state, quit_app):
+    import pystray
+
+    def toggle(_icon=None, _item=None):
+        api._set_visible(not state.get("visible", True))
+
+    def opacity_item(level):
+        return pystray.MenuItem(f"{level}%", lambda *_: (api.set_opacity(level), _sync_opacity(api, level)),
+                                checked=lambda _: state.get("opacity", 100) == level, radio=True)
+
+    menu = pystray.Menu(
+        pystray.MenuItem("위젯 보이기 / 숨기기", toggle, default=True, checked=lambda _: state.get("visible", True)),
+        pystray.MenuItem("투명도", pystray.Menu(*(opacity_item(l) for l in OPACITY_LEVELS))),
+        pystray.MenuItem("허브 화면 열기", lambda *_: webbrowser.open(api._base + "/")),
+        pystray.Menu.SEPARATOR,
+        pystray.MenuItem("끝내기", lambda icon, _: (icon.stop(), quit_app())),
+    )
+    icon = pystray.Icon("meter-hub", _tray_image(), "Meter Hub", menu)
+    api._on_visibility = icon.update_menu
+    icon.run()
+
+
+def _sync_opacity(api, level):
+    if api._window is not None:
+        try:
+            api._window.evaluate_js(f"window.syncOpacity && window.syncOpacity({int(level)})")
+        except Exception:                        # 페이지가 아직 대기 화면이다
+            pass
+
+
+def main(base: str = "http://127.0.0.1:4340") -> int:
+    import webview
+
+    _setup_win32()
+    mutex = ctypes.windll.kernel32.CreateMutexW(None, False, "meter-hub-widget")
+    if ctypes.windll.kernel32.GetLastError() == 183:                   # ERROR_ALREADY_EXISTS
+        return 0
+    state = load_state()
+    api = Api(state, base.rstrip("/"))
+    stop = threading.Event()
+    window = webview.create_window(
+        TITLE, html=WAIT_HTML, js_api=api, width=state["w"], height=state["h"],
+        frameless=True, easy_drag=True, on_top=True, resizable=False, background_color=BACKGROUND,
+        min_size=(120, 24))
+    api._window = window
+    timer = [None]
+
+    def remember():
+        if api._hwnd:
+            fit_size(api._hwnd, state["w"], state["h"])
+            state["x"], state["y"] = window_pos(api._hwnd)
+            save_state(state)
+
+    def on_moved(*_):
+        if timer[0]:
+            timer[0].cancel()
+        timer[0] = threading.Timer(0.5, remember)
+        timer[0].start()
+
+    def quit_app():
+        stop.set()
+        if api._hwnd:
+            user32.PostMessageW(api._hwnd, WM_CLOSE, 0, 0)
+        else:
+            window.destroy()
+
+    window.events.moved += on_moved
+    threading.Thread(target=_tray, args=(api, state, quit_app), daemon=True).start()
+    webview.start(_run, (window, api, state, stop))
+    del mutex
+    return 0

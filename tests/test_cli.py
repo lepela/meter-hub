@@ -65,8 +65,18 @@ class CommandsTest(unittest.TestCase):
         from meter_hub import autostart, cli
         with mock.patch.object(autostart, "enable") as enable:
             self.assertEqual(cli.main(["autostart", "on"]), 0)
-        pythonw, script = enable.call_args.args
-        self.assertEqual((pythonw.name.lower(), script.name), ("pythonw.exe", "run.pyw"))
+        pythonw, script, name = enable.call_args.args
+        self.assertEqual((pythonw.name.lower(), script.name, name), ("pythonw.exe", "run.pyw", "meter-hub"))
+        self.assertTrue(script.is_file())
+
+    def test_autostart_widget_uses_repo_widget_pyw(self):
+        from unittest import mock
+
+        from meter_hub import autostart, cli
+        with mock.patch.object(autostart, "enable") as enable:
+            self.assertEqual(cli.main(["autostart", "on", "--widget"]), 0)
+        _, script, name = enable.call_args.args
+        self.assertEqual((script.name, name), ("widget.pyw", "meter-hub-widget"))
         self.assertTrue(script.is_file())
 
     def test_install_wallpaper_missing_dir_returns_error(self):
