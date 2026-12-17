@@ -6,7 +6,7 @@ from datetime import datetime
 
 @dataclass
 class Limit:
-    key: str                  # "claude:5h", "codex:primary", "agy:5h", "azsql:prod"
+    key: str                  # "claude:5h", "codex:5h", "agy:5h", "azsql:prod"
     label: str
     used_pct: float | None    # 0~100
     resets_at: float | None   # epoch 초

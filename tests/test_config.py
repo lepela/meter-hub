@@ -22,7 +22,7 @@ class ConfigTest(unittest.TestCase):
         c = load_config(None)
         self.assertEqual((c.port, c.layout_default, c.rotate_seconds), (4340, "a", 0))
         self.assertEqual([s.name for s in c.sources], ["claude", "codex", "agy", "ghcp", "azsql"])
-        self.assertEqual(c.limits, ["claude:5h", "claude:7d", "codex:primary", "codex:secondary",
+        self.assertEqual(c.limits, ["claude:5h", "claude:7d", "codex:5h", "codex:7d",
                                     "agy:5h", "agy:7d", "ghcp:premium", "ghcp:month", "azsql:prod"])
 
     def test_default_source_addresses(self):

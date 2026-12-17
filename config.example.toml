@@ -2,7 +2,7 @@
 # 값이 없으면 아래 기본값을 쓴다.
 
 # 화면에 보일 한도 창. 순서대로 그린다. 출처가 내지 않는 키는 빠진다.
-limits = ["claude:5h", "claude:7d", "codex:primary", "codex:secondary",
+limits = ["claude:5h", "claude:7d", "codex:5h", "codex:7d",
           "agy:5h", "agy:7d", "ghcp:premium", "ghcp:month", "azsql:prod"]
 
 [server]

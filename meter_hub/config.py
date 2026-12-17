@@ -60,7 +60,7 @@ def _default_sources() -> list[SourceConfig]:
     ]
 
 
-DEFAULT_LIMITS = ["claude:5h", "claude:7d", "codex:primary", "codex:secondary",
+DEFAULT_LIMITS = ["claude:5h", "claude:7d", "codex:5h", "codex:7d",
                   "agy:5h", "agy:7d", "ghcp:premium", "ghcp:month", "azsql:prod"]
 
 
