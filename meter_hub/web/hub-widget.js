@@ -40,7 +40,7 @@ function compact(n) {
   if (n >= 1e3) return trim(n / 1e3, n >= 1e4 ? 0 : 1) + 'K';
   return String(Math.round(n));
 }
-const money = (usd, estimated) => (estimated ? '≈' : '') + '$' + usd.toFixed(2);
+const money = usd => '$' + usd.toFixed(2);      // 추정·기록 구분 표시(≈)는 쓰지 않는다(사용자 요청)
 const pctText = v => (Number.isInteger(v) ? String(v) : v.toFixed(1));
 const severity = p => (p >= 90 ? 'critical' : p >= 70 ? 'warning' : 'good');
 
@@ -65,6 +65,21 @@ function limitRow(name, l, first) {
     + `<span class="pct">${pct}</span><span class="rst">${rst}</span></div>`;
 }
 
+// 출처 아이콘(LobeHub Icons, MIT). 파일은 web/icon-<출처>.svg
+const ICONS = { claude: 1, codex: 1, agy: 1, ghcp: 1 };
+const icon = name => (ICONS[name] ? `<img class="ico" src="/static/icon-${name}.svg" alt="">` : '');
+
+// 세션 띠마다 펼쳤는지. 창을 다시 띄워도 이어지게 저장한다
+const expanded = JSON.parse(store.get('hub-band-expanded', '{}') || '{}');
+const bandToggle = (band, t) => (t ? `<div class="band-toggle" data-band="${band}" data-expand="${t.expand ? 1 : 0}">${esc(t.text)}</div>` : '');
+document.addEventListener('click', e => {
+  const el = e.target.closest('.band-toggle[data-band]');
+  if (!el) return;
+  expanded[el.dataset.band] = el.dataset.expand === '1';
+  store.set('hub-band-expanded', JSON.stringify(expanded));
+  render();
+});
+
 function sourceCard(name, s) {
   const src = s.sources[name];
   const limits = s.limits_all.filter(l => l.key.startsWith(name + ':') && l.key !== name + ':');
@@ -75,7 +90,7 @@ function sourceCard(name, s) {
   const rows = limits.length ? limits.map((l, i) => limitRow(name, l, i === 0)).join('')
     : '<div class="lim none first">한도 관측 없음</div>';
   return `<div class="src ${esc(src.state)}" data-src="${name}" style="--c:var(--${name})">`
-    + `<div class="src-head"><i class="dot ${esc(src.state)}"></i><b>${NAMES[name]}</b>`
+    + `<div class="src-head">${icon(name)}<b>${NAMES[name]}</b><i class="dot ${esc(src.state)}"></i>`
     + `<span class="src-sub">${esc(sub)}</span><span class="cost">${esc(costText)}</span></div>${rows}</div>`;
 }
 
@@ -147,14 +162,13 @@ function renderLive(s) {
   const claude = s.sources.claude;
   const live = (claude && claude.live) || { items: [], counts: {} };
   const items = live.items || [], now = nowSec();
-  const shown = items.slice(0, Math.max(LIVE_BASE_ITEMS, items.filter(i => i.state !== 'done').length));
-  const rows = shown.map(i =>
+  const view = window.HUBW.visibleRows(items, !!expanded.claude, LIVE_BASE_ITEMS);
+  const rows = view.rows.map(i =>
     `<div class="live-row${i.seen ? '' : ' unseen'}${i.stale ? ' stale' : ''}" data-state="${esc(i.state)}" data-seen="${esc(i.session_id)}" data-app="${esc(i.app_session_id || '')}" title="${esc(liveTitle(i) + ' — ' + liveStatus(i))}">`
     + `<span class="dot-st"></span><span class="t">${esc(liveTitle(i))}</span>`
     + `<span class="s">${esc(liveStatus(i))}</span><span class="e">${left(now - i.state_ts)}</span></div>`);
-  if (items.length > shown.length) rows.push(`<div class="live-row more">외 ${items.length - shown.length}개</div>`);
   const box = $('live');
-  box.innerHTML = rows.length ? '<div class="live-head">Claude 세션</div>' + rows.join('') : '';
+  box.innerHTML = rows.length ? `<div class="live-head">${icon('claude')}Claude 세션</div>` + rows.join('') + bandToggle('claude', view.toggle) : '';
   box.hidden = !rows.length;
   const counts = live.counts || {};
   $('live-mini').innerHTML = STATE_ORDER.filter(st => counts[st]).map(st =>
@@ -176,9 +190,11 @@ function recentRow(name, r, now) {
 
 function renderRecent(s) {
   const now = nowSec();
-  const parts = RECENT_SOURCES.filter(n => s.sources[n] && (s.sources[n].sessions || []).length).map(n =>
-    `<div class="recent-head">${NAMES[n]} 최근</div>`
-    + s.sources[n].sessions.slice(0, RECENT_ROWS).map(r => recentRow(n, r, now)).join(''));
+  const parts = RECENT_SOURCES.filter(n => s.sources[n] && (s.sources[n].sessions || []).length).map(n => {
+    const view = window.HUBW.visibleRows(s.sources[n].sessions, !!expanded[n], RECENT_ROWS, { keepActive: false });
+    return `<div class="recent-head">${icon(n)}${NAMES[n]} 최근</div>`
+      + view.rows.map(r => recentRow(n, r, now)).join('') + bandToggle(n, view.toggle);
+  });
   $('recent').innerHTML = parts.join('');
   $('recent').hidden = !parts.length;
 }
