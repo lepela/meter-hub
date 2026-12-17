@@ -82,7 +82,6 @@ def build_state(runners: dict, buffers: dict, config: Config, now: float, starte
 
     sources, limits_by_key, limits_by_source, today_by_source = {}, {}, {}, {}
     cost_by_source = {}
-    cost = None
     midnight = local_midnight(now)
     for name, runner in active.items():
         status, reading = runner.status(), runner.reading
@@ -110,13 +109,15 @@ def build_state(runners: dict, buffers: dict, config: Config, now: float, starte
             today_by_source[name] = asdict(reading.today)
             if reading.cost_today_usd is not None:
                 cost_by_source[name] = {"usd": reading.cost_today_usd, "basis": reading.cost_basis}
-        if name == "claude":
-            cost = reading.cost_today_usd
 
     # 오늘 합계가 일부만 담았는지: 값이 없는 출처(missing), 끊기기 전 값을 쓰는 출처(stale)
     today_sources = [n for n in TODAY_SOURCES if n in sources]
     missing = [n for n in today_sources if n not in today_by_source]
     stale = [n for n in today_sources if n in today_by_source and sources[n]["state"] == "down"]
+    # API 환산 비용: 비용을 낸 출처의 합. 오늘 값은 있는데 비용이 없는 출처는 cost_missing에 적는다
+    cost = round(sum(c["usd"] for c in cost_by_source.values()), 6) if cost_by_source else None
+    cost_missing = [n for n in today_sources if n in today_by_source and n not in cost_by_source]
+    cost_estimated = any(c.get("basis") == "estimated" for c in cost_by_source.values())
     rate_down = [n for n in STACKED if n in sources and sources[n]["state"] == "down"]
 
     series, start_ts = {}, None
@@ -140,7 +141,8 @@ def build_state(runners: dict, buffers: dict, config: Config, now: float, starte
         "today": {"by_source": today_by_source,
                   "tokens": sum(t["input"] + t["output"] for t in today_by_source.values()),
                   "requests": sum(t["requests"] for t in today_by_source.values()),
-                  "cost_usd": cost, "cost_by_source": cost_by_source, "missing": missing, "stale": stale},
+                  "cost_usd": cost, "cost_by_source": cost_by_source, "cost_missing": cost_missing,
+                  "cost_estimated": cost_estimated, "missing": missing, "stale": stale},
     }
 
 

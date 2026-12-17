@@ -41,10 +41,12 @@ test("B안 한도 칩: 값이 있던 출처가 끊기면 마지막 갱신 시각
   assert.equal(g.note, `끊김 · 마지막 ${hhmm(last)}`);
 });
 
-test("C안 요약 줄은 API 환산이 Claude 전용 추정임을 쓴다", () => {
+test("C안 요약 줄은 API 환산이 출처 몇 곳의 합인지 쓴다", () => {
   const [text] = MH.rateSummary({ rate_now: 1, rate_down: [],
-                                  today: { tokens: 10, requests: 1, cost_usd: 1.5, missing: [], stale: [] } });
-  assert.ok(text.includes("API 환산 $1.50 (Claude만 · 정가 추정)"), text);
+                                  today: { tokens: 10, requests: 1, cost_usd: 1.5, cost_estimated: true,
+                                           cost_by_source: { claude: { usd: 1 }, codex: { usd: 0.5 } },
+                                           cost_missing: [], missing: [], stale: [] } });
+  assert.ok(text.includes("≈$1.50 (2곳 합)"), text);
 });
 
 test("C안 막대: 가장 큰 출처 기준 비율, 종류별 조각, 끝 숫자는 캐시 제외", () => {

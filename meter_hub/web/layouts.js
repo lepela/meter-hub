@@ -30,13 +30,13 @@
                               value: g.values.join(" · "), down: g.down, note: g.note }));
   }
 
-  // C안 큰 숫자 아래 요약 줄: [문구, 경고 여부]. API 환산이 Claude 전용 추정임을 적는다(스펙 §5)
+  // C안 큰 숫자 아래 요약 줄: [문구, 경고 여부]. API 환산은 비용을 낸 출처의 합이다
   function rateSummary(state) {
     const items = MH.kpiItems(state);
     const t = state.today || {};
-    const cost = t.cost_usd == null ? "—" : "$" + t.cost_usd.toFixed(2);
+    const cost = t.cost_usd == null ? "—" : (t.cost_estimated ? "≈" : "") + "$" + t.cost_usd.toFixed(2);
     const warns = items.slice(0, 3).filter(i => i[3]).map(i => i[2]);
-    const text = `오늘 ${MH.fmtTokens(t.tokens)} · API 환산 ${cost} (Claude만 · 정가 추정)` +
+    const text = `오늘 ${MH.fmtTokens(t.tokens)} · API 환산 ${cost} (${Object.keys(t.cost_by_source || {}).length}곳 합)` +
                  (warns.length ? ` · ${warns.join(" · ")}` : "");
     return [text, warns.length > 0];
   }

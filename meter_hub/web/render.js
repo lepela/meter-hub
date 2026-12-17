@@ -192,13 +192,16 @@
   function kpiItems(state) {
     const t = state.today || {};
     const rateDown = state.rate_down || [];
-    const claudeMissing = (t.missing || []).includes("claude"), claudeStale = (t.stale || []).includes("claude");
+    const costMissing = t.cost_missing || [];
+    const costSources = Object.keys(t.cost_by_source || {});
+    const costText = t.cost_usd == null ? "—" : (t.cost_estimated ? "≈" : "") + "$" + t.cost_usd.toFixed(2);
     return [
       ["지금 분당 토큰", fmtTokens(state.rate_now),
        ...(rateDown.length ? [`끊김: ${names(rateDown)}`, true] : ["5분 평균 · 캐시 제외", false])],
       ["오늘 합계", fmtTokens(t.tokens), ...partialNote(t, `캐시 제외 · 포함 ${fmtTokens(todayWithCache(t))}`)],
-      ["API 환산", t.cost_usd == null ? "—" : "$" + t.cost_usd.toFixed(2),
-       ...(claudeMissing ? ["Claude 값 없음", true] : claudeStale ? ["끊기기 전 값", true] : ["Claude만 · 정가 추정", false])],
+      ["API 환산", costText,
+       ...(costMissing.length ? [`비용 없음: ${names(costMissing)}`, true]
+         : [`${costSources.length}곳 합 · 정가 환산`, false])],
       ["오늘 요청 수", (t.requests ?? 0).toLocaleString("en-US"), ...partialNote(t, "도구 4곳 합계")],
     ];
   }

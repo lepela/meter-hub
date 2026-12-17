@@ -46,11 +46,20 @@ test("숫자 카드는 빠진 출처와 끊기기 전 값이 섞인 출처를 �
   assert.ok(html.includes("끊기기 전 값 포함: Codex"), "오늘 합계 카드");
 });
 
-test("Claude가 빠지면 API 환산 카드에 그 사실을 쓴다", () => {
+test("API 환산 카드는 출처 합계이고, 비용이 없는 출처를 적는다", () => {
   const box = new FakeNode("div");
-  MH.kpis(box, { rate_now: 0, rate_down: [], today: { tokens: 0, requests: 0, cost_usd: null,
-                                                      missing: ["claude"], stale: [] } });
-  assert.ok(box.innerHTML.includes("Claude 값 없음"));
+  MH.kpis(box, { rate_now: 0, rate_down: [], today: { tokens: 0, requests: 0, cost_usd: 12.5, cost_estimated: true,
+    cost_by_source: { claude: { usd: 10 }, codex: { usd: 2.5 } }, cost_missing: ["agy"], missing: [], stale: [] } });
+  assert.ok(box.innerHTML.includes("≈$12.50"), "추정이 섞이면 ≈");
+  assert.ok(box.innerHTML.includes("비용 없음: agy"));
+});
+
+test("API 환산 카드: 모두 있으면 몇 곳 합인지 적는다", () => {
+  const box = new FakeNode("div");
+  MH.kpis(box, { rate_now: 0, rate_down: [], today: { tokens: 0, requests: 0, cost_usd: 3, cost_estimated: false,
+    cost_by_source: { claude: { usd: 3 } }, cost_missing: [], missing: [], stale: [] } });
+  assert.ok(box.innerHTML.includes("$3.00") && !box.innerHTML.includes("≈"));
+  assert.ok(box.innerHTML.includes("1곳 합"));
 });
 
 test("모든 출처가 정상이면 경고 문구가 없다", () => {

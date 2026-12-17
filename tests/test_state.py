@@ -132,14 +132,15 @@ class BuildStateTest(unittest.TestCase):
         self.assertEqual([r["id"] for r in s["sources"]["codex"]["sessions"]], ["0", "1", "2", "3", "4"])
         self.assertNotIn("sessions", s["sources"]["ghcp"])
 
-    def test_cost_by_source_keeps_claude_only_total(self):
+    def test_cost_total_sums_every_source_with_cost(self):
         runners = {"claude": FakeRunner(Reading("claude", today=Today(1, 2, 0, 0, 3), cost_today_usd=1.5,
                                                 cost_basis="reported")),
                    "codex": FakeRunner(Reading("codex", today=Today(1, 1, 0, 0, 1), cost_today_usd=0.25,
                                                cost_basis="estimated")),
                    "agy": FakeRunner(Reading("agy", today=Today(1, 1, 0, 0, 1)))}
         t = self.build(runners)["today"]
-        self.assertEqual(t["cost_usd"], 1.5)                    # 키오스크 화면은 지금처럼 Claude 값만 쓴다
+        self.assertEqual((t["cost_usd"], t["cost_estimated"]), (1.75, True))
+        self.assertEqual(t["cost_missing"], ["agy"])            # 오늘 값은 있는데 비용이 없는 출처
         self.assertEqual(t["cost_by_source"], {"claude": {"usd": 1.5, "basis": "reported"},
                                                "codex": {"usd": 0.25, "basis": "estimated"}})
 
