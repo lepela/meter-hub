@@ -6,6 +6,8 @@
 - 창 높이는 페이지(hub-widget.js)가 내용에 맞춰 알려 준다. 여기서는 모니터 배율을 곱해 맞춘다
 - × 버튼과 트레이 메뉴는 창을 숨기기만 한다. 끝내기는 트레이 메뉴에서
 - 하단의 Claude 세션 줄을 누르면 usage-monitor에 확인함을 알리고 Claude 앱의 그 세션을 연다
+- 트레이 아이콘에 확인 안 한 대기·결정·오류 개수 배지를 붙이고, 새 대기·결정 필요가 생기면 숨긴 위젯을 띄운다
+  (usage-monitor 트레이가 하던 일. 계측기는 이제 백엔드만 돈다)
 
 이 모듈은 pywebview·pystray·Pillow가 있어야 한다. 허브 서버(serve)는 이것들 없이 돈다.
 창 위치·크기는 pywebview가 아니라 Win32 API로 다룬다(테두리 없는 창의 크기·배율 처리가 맞지 않는다).
@@ -21,10 +23,14 @@ import urllib.request
 from ctypes import wintypes
 from pathlib import Path
 
+from . import session_alerts
+
 HOME = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "meter-hub"
 STATE_PATH = HOME / "widget.json"
 TITLE = "Meter Hub"
-DEFAULTS = {"size": "m", "w": 320, "h": 400, "x": None, "y": None, "visible": True, "opacity": 100}
+DEFAULTS = {"size": "m", "w": 320, "h": 400, "x": None, "y": None, "visible": True, "opacity": 100,
+            "auto_show": True}       # auto_show: Claude 세션에 확인 안 한 대기·결정 필요가 새로 생기면 숨긴 위젯을 띄운다
+SESSION_POLL_SEC = 3                 # 트레이 배지·툴팁을 맞추려고 허브 상태를 읽는 간격
 OPACITY_LEVELS = (100, 85, 70, 55, 40)
 MARGIN = 16
 BACKGROUND = "#14191f"
@@ -262,22 +268,53 @@ def _run(window, api, state, stop):
         window.load_url(f"{api._base}/widget?size={state['size']}")
 
 
-def _tray_image():
-    """출처 네 색을 사분면으로 나눈 원. 따로 그림 파일을 두지 않는다."""
-    from PIL import Image, ImageDraw
+def _tray_image(badge_text=""):
+    """출처 네 색을 사분면으로 나눈 원. badge_text가 있으면 오른쪽 아래에 주황 배지와 개수를 그린다."""
+    from PIL import Image, ImageDraw, ImageFont
     img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     for i, color in enumerate(("#d97757", "#19a974", "#5b7cfa", "#a77bf3")):
         d.pieslice((4, 4, 60, 60), -90 + i * 90, i * 90, fill=color)
     d.ellipse((22, 22, 42, 42), fill="#14191f")
+    if badge_text:
+        d.ellipse((28, 28, 64, 64), fill="#f08c1a", outline="#14191f", width=3)
+        try:
+            font = ImageFont.truetype("segoeuib.ttf", 22 if len(badge_text) == 1 else 17)
+        except OSError:
+            font = ImageFont.load_default()
+        d.text((46, 46), badge_text, fill="#14191f", font=font, anchor="mm")
     return img
 
 
-def _tray(api, state, quit_app):
+def _watch_sessions(api, state, icon, stop):
+    """허브 상태를 주기적으로 읽어 트레이 배지·툴팁을 맞추고, 새 대기·결정 필요가 생기면 숨긴 위젯을 띄운다."""
+    tracker, last_badge = session_alerts.WakeTracker(), None
+    while not stop.is_set():
+        try:
+            with urllib.request.urlopen(api._base + "/api/state", timeout=5) as resp:
+                live = ((json.load(resp).get("sources") or {}).get("claude") or {}).get("live") or {}
+        except (OSError, ValueError):
+            live = None
+        if live is not None:
+            text = session_alerts.badge(live)
+            if text != last_badge:
+                icon.icon = _tray_image(text)
+                last_badge = text
+            icon.title = session_alerts.tooltip(live)
+            if tracker.update(live.get("items")) and state.get("auto_show", True) and not state.get("visible", True):
+                api._set_visible(True)
+        stop.wait(SESSION_POLL_SEC)
+
+
+def _tray(api, state, quit_app, stop):
     import pystray
 
     def toggle(_icon=None, _item=None):
         api._set_visible(not state.get("visible", True))
+
+    def toggle_auto_show(_icon=None, _item=None):
+        state["auto_show"] = not state.get("auto_show", True)
+        save_state(state)
 
     def opacity_item(level):
         return pystray.MenuItem(f"{level}%", lambda *_: (api.set_opacity(level), _sync_opacity(api, level)),
@@ -286,11 +323,14 @@ def _tray(api, state, quit_app):
     menu = pystray.Menu(
         pystray.MenuItem("위젯 보이기 / 숨기기", toggle, default=True, checked=lambda _: state.get("visible", True)),
         pystray.MenuItem("투명도", pystray.Menu(*(opacity_item(l) for l in OPACITY_LEVELS))),
+        pystray.MenuItem("대기·결정 필요가 생기면 위젯 띄우기", toggle_auto_show,
+                         checked=lambda _: state.get("auto_show", True)),
         pystray.Menu.SEPARATOR,
         pystray.MenuItem("끝내기", lambda icon, _: (icon.stop(), quit_app())),
     )
     icon = pystray.Icon("meter-hub", _tray_image(), "Meter Hub", menu)
     api._on_visibility = icon.update_menu
+    threading.Thread(target=_watch_sessions, args=(api, state, icon, stop), daemon=True).start()
     icon.run()
 
 
@@ -339,7 +379,7 @@ def main(base: str = "http://127.0.0.1:4340") -> int:
             window.destroy()
 
     window.events.moved += on_moved
-    threading.Thread(target=_tray, args=(api, state, quit_app), daemon=True).start()
+    threading.Thread(target=_tray, args=(api, state, quit_app, stop), daemon=True).start()
     webview.start(_run, (window, api, state, stop))
     del mutex
     return 0

@@ -2,7 +2,7 @@
 
 **단일 책임:** 이 PC에서 도는 사용량 계측기들의 출구를 읽어 1920×480 바 모니터 한 화면에 모아 보여 준다. 꺼진 계측기는 설정에 적힌 명령으로 다시 띄운다(2026-10-27 추가).
 바탕화면 위젯도 허브 위젯(`widget.pyw`) 하나로 모은다. 계측기마다 따로 띄우던 위젯은 쓰지 않는다(2026-12-17 사용자 결정).
-계측기는 백엔드만 돈다: agy `receiver`, GHCP `serve`, Codex `serve`(위젯 EXE는 자동 실행에서 뺐다). Claude는 세션 알림 때문에 트레이(`run`)를 두되 위젯 자동 표시(`app.json`의 `auto_show_widget`)를 껐다. `config.toml`의 다시 띄우기 명령과 HKCU Run 값을 같은 구성으로 맞춘다(2026-12-17).
+계측기는 백엔드만 돈다: Claude `receiver`, agy `receiver`, GHCP `serve`, Codex `serve`(위젯 EXE는 자동 실행에서 뺐다). 트레이 아이콘은 허브 위젯 하나다. usage-monitor 트레이가 하던 세션 배지·툴팁과 「대기·결정 필요가 생기면 위젯 띄우기」는 허브 위젯(`session_alerts.py`)이 맡는다. `config.toml`의 다시 띄우기 명령과 HKCU Run 값을 같은 구성으로 맞춘다(2026-12-17).
 
 **소유하지 않는 것**
 - 각 계측기의 수집·저장·한도 조회 → 각 계측기 폴더(`../usage-monitor`, `../usage_monitor_codex`, `../usage_monitor_agy`, `../azsql-meter`, `../GhcpMeter`)
