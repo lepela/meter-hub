@@ -41,5 +41,18 @@ class WidgetStateTest(unittest.TestCase):
         self.assertEqual([c.args[0] for c in startfile.call_args_list],
                          ["claude://code/continue?session=local_abc", "claude://"])
 
+    def test_open_link_only_for_known_app_session_links(self):
+        from unittest import mock
+        api = widget_host.Api(dict(widget_host.DEFAULTS), "http://127.0.0.1:4340")
+        ok = ["codex://threads/01a27c61-984e-78f1-a361-061750291a64",
+              "ghapp://sessions/1914a85b-380f-4812-9aad-235b6b642498"]
+        bad = ["codex://threads/../settings", "ghapp://sessions/not-uuid", "https://example.com/",
+               "ghapp://session/new?prompt=x", None]
+        with mock.patch.object(widget_host.os, "startfile", create=True) as startfile:
+            for link in ok + bad:
+                api.open_link(link)
+        self.assertEqual([c.args[0] for c in startfile.call_args_list], ok)
+
+
 if __name__ == "__main__":
     unittest.main()

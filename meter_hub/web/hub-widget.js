@@ -161,10 +161,39 @@ function renderLive(s) {
     `<span data-state="${st}" title="${STATE_TEXT[st]}"><i></i>${counts[st]}</span>`).join('');
 }
 
+// ── Codex·GHCP 최근 세션 ─────────────────────────────
+const RECENT_SOURCES = ['codex', 'ghcp'];
+const RECENT_ROWS = 3;              // 출처마다 보이는 줄 수
+const CLIENT_TEXT = { app: '앱', cli: 'CLI' };
+
+function recentRow(name, r, now) {
+  const title = r.title || r.folder || String(r.id).slice(0, 8);
+  const sub = [r.title && r.folder ? r.folder : '', CLIENT_TEXT[r.client] || ''].filter(Boolean).join(' · ');
+  return `<div class="recent-row" data-link="${esc(r.link)}" style="--c:var(--${name})" title="${esc(title)}${sub ? ' — ' + esc(sub) : ''}">`
+    + `<span class="t">${esc(title)}</span><span class="s">${esc(sub)}</span>`
+    + `<span class="e">${r.last_activity_at ? left(now - r.last_activity_at) : ''}</span></div>`;
+}
+
+function renderRecent(s) {
+  const now = nowSec();
+  const parts = RECENT_SOURCES.filter(n => s.sources[n] && (s.sources[n].sessions || []).length).map(n =>
+    `<div class="recent-head">${NAMES[n]} 최근</div>`
+    + s.sources[n].sessions.slice(0, RECENT_ROWS).map(r => recentRow(n, r, now)).join(''));
+  $('recent').innerHTML = parts.join('');
+  $('recent').hidden = !parts.length;
+}
+
+$('recent').addEventListener('click', e => {
+  const el = e.target.closest('.recent-row[data-link]');
+  const api = hostApi();
+  if (el && api && api.open_link) api.open_link(el.dataset.link);
+});
+
 function render() {
   if (!state) return;
   renderSources(state);
   renderLive(state);
+  renderRecent(state);
   renderChart(state);
   fitWindow();
 }

@@ -63,6 +63,9 @@ def _all_limit_rows(limits_by_source: dict, sources: dict) -> list[dict]:
     return rows
 
 
+RECENT_SESSIONS = 5                 # 출처마다 허브 위젯에 넘기는 최근 세션 수
+
+
 def _base_url(url: str) -> str | None:
     """계측기 출구 주소의 첫 화면(scheme://host:port/). 허브 위젯이 출처 칸을 누를 때 연다."""
     parts = urllib.parse.urlsplit(url or "")
@@ -90,6 +93,8 @@ def build_state(runners: dict, buffers: dict, config: Config, now: float, starte
                          "dashboard": dashboards.get(name)}
         if reading is not None and isinstance(reading.extra.get("live"), dict):
             sources[name]["live"] = reading.extra["live"]          # Claude 세션 목록(허브 위젯 하단 띠)
+        if reading is not None and isinstance(reading.extra.get("sessions"), list):
+            sources[name]["sessions"] = reading.extra["sessions"][:RECENT_SESSIONS]   # Codex·GHCP 최근 세션
         if reading is None:
             continue
         for limit in reading.limits:
