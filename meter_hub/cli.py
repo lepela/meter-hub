@@ -70,16 +70,22 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def _autostart(args) -> int:
     from . import autostart
+    script, name = (ROOT / "widget.pyw", autostart.WIDGET_VALUE_NAME) if args.widget else (ROOT / "run.pyw", autostart.VALUE_NAME)
     if args.action == "on":
         pythonw = Path(sys.executable).with_name("pythonw.exe")
-        autostart.enable(pythonw, ROOT / "run.pyw")
-        print(f"자동 실행을 켰습니다: {autostart.run_value(pythonw, ROOT / 'run.pyw')}")
+        autostart.enable(pythonw, script, name)
+        print(f"자동 실행을 켰습니다: {autostart.run_value(pythonw, script)}")
     elif args.action == "off":
-        autostart.disable()
+        autostart.disable(name)
         print("자동 실행을 껐습니다")
     else:
-        print("켜짐" if autostart.is_enabled() else "꺼짐")
+        print("켜짐" if autostart.is_enabled(name) else "꺼짐")
     return 0
+
+
+def _widget(args) -> int:
+    from . import widget_host
+    return widget_host.main(f"http://127.0.0.1:{args.port}")
 
 
 def _install_wallpaper(args) -> int:
@@ -108,6 +114,9 @@ def main(argv: list[str] | None = None) -> int:
     serve.add_argument("--no-launch", action="store_true", help="꺼진 계측기를 다시 띄우지 않는다")
     auto = commands.add_parser("autostart", help="로그인 시 허브 서버 자동 실행(HKCU Run 값 meter-hub)")
     auto.add_argument("action", choices=["on", "off", "status"])
+    auto.add_argument("--widget", action="store_true", help="허브 서버 대신 허브 위젯의 자동 실행(Run 값 meter-hub-widget)")
+    widget = commands.add_parser("widget", help="허브 위젯 창과 트레이 아이콘을 띄운다(pywebview·pystray 필요)")
+    widget.add_argument("--port", type=int, default=4340, help="허브 서버 포트")
     inst = commands.add_parser("install-wallpaper", help="Wallpaper Engine 껍데기를 Wallpaper Engine 폴더로 복사한다")
     inst.add_argument("--we-dir", help="Wallpaper Engine 설치 폴더")
     args = parser.parse_args(argv)
@@ -117,4 +126,6 @@ def main(argv: list[str] | None = None) -> int:
         return _autostart(args)
     if args.command == "install-wallpaper":
         return _install_wallpaper(args)
+    if args.command == "widget":
+        return _widget(args)
     return 1

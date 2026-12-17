@@ -1,6 +1,7 @@
 # meter-hub
 
 **단일 책임:** 이 PC에서 도는 사용량 계측기들의 출구를 읽어 1920×480 바 모니터 한 화면에 모아 보여 준다. 꺼진 계측기는 설정에 적힌 명령으로 다시 띄운다(2026-10-27 추가).
+바탕화면 위젯도 허브 위젯(`widget.pyw`) 하나로 모은다. 계측기마다 따로 띄우던 위젯은 쓰지 않는다(2026-12-17 사용자 결정).
 
 **소유하지 않는 것**
 - 각 계측기의 수집·저장·한도 조회 → 각 계측기 폴더(`../usage-monitor`, `../usage_monitor_codex`, `../usage_monitor_agy`, `../azsql-meter`, `../GhcpMeter`)
@@ -21,4 +22,7 @@
 - 계측기 코드를 이 저장소로 복사해 오지 않는다. 띄울 때도 실행 명령만 설정으로 받는다
 - 127.0.0.1에만 연다
 - 비공개다. 원격 저장소를 공개로 만들지 않는다
+- 허브 서버(`run.pyw`, `serve`)는 표준 라이브러리만 쓴다. 허브 위젯(`widget.pyw`, `meter_hub/widget_host.py`)만 pywebview·pystray·Pillow를 쓴다(`pip install ".[widget]"`)
+- 1920×480 화면(`index.html`·`layouts.js`·`render.js`)과 배경화면은 키오스크형이라 사용자가 다시 정할 때까지 손대지 않는다(2026-12-16). 허브 위젯은 `hub-widget.*`에만 둔다
+- 계측기 출구 형식의 정본은 `docs/contracts/meter-outlet.md`, 단가표는 `docs/contracts/model-prices.toml`이다
 - 브레인스토밍 목업(`.superpowers/`)은 커밋하지 않는다

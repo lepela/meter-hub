@@ -56,6 +56,10 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.status("/static/../server.py"), 404)
         self.assertEqual(self.status("/static/%2e%2e/server.py"), 404)
 
+    def test_hub_widget_page_served(self):
+        self.assertEqual(self.status("/widget"), 200)
+        self.assertEqual(self.status("/static/hub-widget.js"), 200)
+
     def test_wall_page_served(self):
         self.assertEqual(self.status("/wall"), 200)
         self.assertEqual(self.status("/wall?scale=90&pos=bc&layout=a"), 200)

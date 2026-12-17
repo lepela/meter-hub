@@ -34,7 +34,7 @@ class OutletParseTest(unittest.TestCase):
         r = outlet.parse(PAYLOAD, now=1000, name="codex")
         self.assertEqual(r.minute_tokens, Bins(60, 60, [11, 22]))
         self.assertEqual(r.today, Today(7, 8, 9, 1, 4))
-        self.assertEqual((r.cost_today_usd, r.today_since, r.observed_at), (1.25, 900.0, 990.0))
+        self.assertEqual((r.cost_today_usd, r.cost_basis, r.today_since, r.observed_at), (1.25, "estimated", 900.0, 990.0))
 
     def test_missing_blocks_are_none(self):
         p = dict(PAYLOAD, minutes=None, today=None, last_activity_at=None, limits=[])

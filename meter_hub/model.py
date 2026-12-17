@@ -42,6 +42,7 @@ class Reading:
     today: Today | None = None
     cost_today_usd: float | None = None
     today_since: float | None = None          # today 합계가 시작하는 그날 0시(epoch 초)
+    cost_basis: str | None = None             # API 환산 비용의 근거: reported(도구 기록) · estimated(단가 계산)
 
     def to_dict(self) -> dict:
         return asdict(self)

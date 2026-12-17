@@ -34,6 +34,8 @@ class _Handler(BaseHTTPRequestHandler):
             return self._file(WEB_DIR / "index.html")
         if path == "/wall":
             return self._file(WEB_DIR / "wall.html")
+        if path == "/widget":
+            return self._file(WEB_DIR / "hub-widget.html")
         if path.startswith("/static/"):
             target = (WEB_DIR / path[len("/static/"):]).resolve()
             if target.parent != WEB_DIR:          # web/ 밖이나 하위 폴더는 내지 않는다
