@@ -101,6 +101,19 @@ body[data-size="mini"] .live-mini { display: inline-flex; gap: 6px; align-items:
 .live-mini span { display: inline-flex; align-items: center; gap: 2px; }
 .live-mini i { width: 7px; height: 7px; border-radius: 50%; background: var(--st-color); display: inline-block; }
 
+/* ── Codex·GHCP 최근 세션 ─────────────── */
+#recent { display: flex; flex-direction: column; margin-top: 6px; }
+#recent[hidden], body[data-size="mini"] #recent { display: none; }
+.recent-head { color: var(--text-3); font-size: 11px; height: 16px; margin-top: 2px; }
+.recent-row {
+  height: 22px; display: flex; align-items: center; gap: 6px; padding: 0 4px 0 6px;
+  border-left: 3px solid var(--c); border-radius: 2px; font-size: 12px; white-space: nowrap; cursor: pointer;
+}
+.recent-row:hover { background: var(--track); }
+.recent-row .t { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.recent-row .s { color: var(--text-3); flex-shrink: 0; max-width: 45%; overflow: hidden; text-overflow: ellipsis; font-size: 11px; }
+.recent-row .e { color: var(--text-3); flex-shrink: 0; font-size: 11px; }
+
 /* ── 차트 (l) ─────────────────────────── */
 .chart-box { display: none; flex-direction: column; margin-top: 8px; border-top: 1px solid var(--grid); padding-top: 6px; }
 body[data-size="l"] .chart-box { display: flex; }

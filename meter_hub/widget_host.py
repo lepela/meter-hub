@@ -97,6 +97,12 @@ def session_url(app_session_id) -> str:
     return "claude://"
 
 
+# 허브 위젯 하단 최근 세션 줄이 여는 앱 링크. Codex 앱(codex://threads/<thread-id>),
+# GitHub Copilot 앱(ghapp://sessions/<세션 ID>). 그 밖의 형식은 열지 않는다
+APP_LINK_RE = re.compile(r"^(codex://threads/[A-Za-z0-9-]{1,64}"
+                         r"|ghapp://sessions/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$")
+
+
 def is_local_base(url) -> bool:
     return isinstance(url, str) and url.startswith(("http://127.0.0.1:", "http://localhost:"))
 
@@ -205,6 +211,14 @@ class Api:
             os.startfile(session_url(app_session_id))
         except OSError:
             pass
+
+    def open_link(self, link):
+        """Codex·GHCP 최근 세션 줄을 눌렀을 때 그 앱의 세션을 연다. 확인 표시(POST)는 없다."""
+        if isinstance(link, str) and APP_LINK_RE.match(link):
+            try:
+                os.startfile(link)
+            except OSError:
+                pass
 
     def close(self):
         self._set_visible(False)

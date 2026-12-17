@@ -124,6 +124,14 @@ class BuildStateTest(unittest.TestCase):
         self.assertEqual(s["sources"]["claude"]["live"], live)
         self.assertNotIn("live", s["sources"]["codex"])
 
+    def test_recent_sessions_pass_through_for_codex_and_ghcp(self):
+        rows = [{"id": str(i), "link": f"codex://threads/{i}"} for i in range(7)]
+        runners = {"codex": FakeRunner(Reading("codex", extra={"sessions": rows})),
+                   "ghcp": FakeRunner(Reading("ghcp", extra={"sessions": "깨진 값"}))}
+        s = self.build(runners)
+        self.assertEqual([r["id"] for r in s["sources"]["codex"]["sessions"]], ["0", "1", "2", "3", "4"])
+        self.assertNotIn("sessions", s["sources"]["ghcp"])
+
     def test_cost_by_source_keeps_claude_only_total(self):
         runners = {"claude": FakeRunner(Reading("claude", today=Today(1, 2, 0, 0, 3), cost_today_usd=1.5,
                                                 cost_basis="reported")),
