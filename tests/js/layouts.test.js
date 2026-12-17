@@ -92,27 +92,28 @@ test("값 없는 ?layout도 순환을 막고 a로 본다. 이름이 비슷한 �
   assert.equal(pick("?layouts=b", "a", 0, 0), "a");
 });
 
-test("오늘 막대 끝 숫자: 캐시 포함 전체와 캐시 제외를 함께 쓴다", () => {
+test("오늘 막대 끝 숫자: 입출력과 캐시 포함을 두 열로 쓴다", () => {
   const { window: w, document } = load(["render.js", "layouts.js"]);
   w.MH.layouts.w.fill({ now: NOW, started_at: NOW - 600, sources: { claude: { state: "ok" } },
     minutes: { start_ts: NOW - 10800, bin_seconds: 60, series: {} }, rate_now: 0, rate_down: [],
     today: { by_source: { claude: { input: 1_000_000, output: 800_000, cache_read: 547_400_000, cache_write: 10_000_000 } },
              tokens: 1_800_000, requests: 1, cost_usd: 1, missing: [], stale: [] },
     limits: [], limits_all: [] });
-  const text = document.getElementById("bars").textContent;
-  assert.ok(text.includes("559.2M 전체 · 1.8M 캐시 제외"), text);
+  const row = document.getElementById("bars").children[0];
+  const nums = row.children.filter(c => /num/.test(c.className)).map(c => c.textContent);
+  assert.deepEqual(plain(nums), ["1.8M", "559.2M"]);
 });
 
 // ── W 배치(배경화면 전용, 스펙 §10) ──
 
-test("계측기 상태 칸: 출처 순서, 연결 문구, 다시 띄우기 문구", () => {
+test("계측기 상태 칸: 문제가 있을 때만 문구를 쓴다", () => {
   const cells = MH.statusCells({ agy: { state: "idle", launch: { state: "waiting" } },
                                  azsql: { state: "ok", launch: { state: "off" } },
                                  codex: { state: "down", launch: { state: "starting" } },
                                  ghcp: { state: "ok" } });
   assert.deepEqual(plain(cells.map(c => [c.source, c.stateText, c.launchText])),
-                   [["codex", "끊김", "다시 띄우는 중"], ["agy", "연결됨 · 유휴", "꺼지면 다시 띄움"],
-                    ["ghcp", "연결됨", "허브가 띄우지 않음"], ["azsql", "연결됨", "허브가 띄우지 않음"]]);
+                   [["codex", "끊김", "다시 띄우는 중"], ["agy", "유휴", ""],
+                    ["ghcp", "", ""], ["azsql", "", ""]]);
   const more = MH.statusCells({ claude: { state: "down", launch: { state: "stopped" } },
                                 codex: { state: "down", launch: { state: "port_busy" } } });
   assert.deepEqual(plain(more.map(c => c.launchText)), ["다시 띄우기 멈춤", "포트 사용 중"]);
@@ -144,7 +145,7 @@ test("W는 limits가 아니라 limits_all로 한도를 그린다", () => {
   const text = document.getElementById("limits").textContent;
   assert.ok(text.includes("전체 목록에만"), text);
   assert.ok(!text.includes("설정 목록에만"), text);
-  assert.ok(document.getElementById("status").textContent.includes("꺼지면 다시 띄움"));
+  assert.ok(!document.getElementById("status").textContent.includes("꺼지면 다시 띄움"));
 });
 
 test("W 숫자 카드는 다섯 개이고 다섯째가 오늘 캐시 비중이다(값은 글자로 넣는다)", () => {
@@ -154,12 +155,12 @@ test("W 숫자 카드는 다섯 개이고 다섯째가 오늘 캐시 비중이�
   const kpis = document.getElementById("kpis");
   // 앞 네 장은 kpis()가 innerHTML로 만든 공용 카드, 다섯째만 노드로 붙인다(M8W 캐시 비중 리뷰 #2)
   assert.equal((kpis.innerHTML.match(/class="kpi"/g) || []).length, 4);
-  assert.ok(kpis.innerHTML.indexOf("오늘 요청 수") > kpis.innerHTML.indexOf("API 환산"));
+  assert.ok(kpis.innerHTML.indexOf("오늘 요청") > kpis.innerHTML.indexOf("API 환산"));
   assert.equal(kpis.children.length, 1);
   const card = kpis.children[0];
   assert.equal(card.className, "kpi share");
   assert.deepEqual(card.children.map(c => [c.className, c.textContent]),
-                   [["title", "오늘 캐시 비중"], ["value", "90.0%"], ["sub", "Claude 90.0%"]]);
+                   [["title", "캐시 비중"], ["value", "90.0%"], ["sub shares", "90.0%"]]);
   assert.ok(card.children.every(c => c.innerHTML === ""), "값이 innerHTML로 들어갔다");
 });
 

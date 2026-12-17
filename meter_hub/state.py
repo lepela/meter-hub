@@ -72,8 +72,15 @@ def _base_url(url: str) -> str | None:
     return f"{parts.scheme}://{parts.netloc}/" if parts.scheme and parts.netloc else None
 
 
+def _rate(columns) -> int:
+    """지금 분을 뺀 최근 RATE_MINUTES분의 평균(분당). 출처별 1분 배열들을 받는다."""
+    summed = [sum(col) for col in zip(*columns)]
+    recent = summed[-1 - RATE_MINUTES:-1]
+    return int(sum(recent) / len(recent)) if recent else 0
+
+
 def build_state(runners: dict, buffers: dict, config: Config, now: float, started_at: float,
-                launch_status=None) -> dict:
+                launch_status=None, buffers_all: dict | None = None) -> dict:
     """launch_status(name) -> dict: 출처별 다시 띄우기 상태(launcher.Supervisor.status). 없으면 모두 off."""
     disabled = {s.name for s in config.sources if not s.enabled}
     active = {name: r for name, r in runners.items() if name not in disabled}
@@ -124,9 +131,9 @@ def build_state(runners: dict, buffers: dict, config: Config, now: float, starte
     for name in STACKED:
         bins = (buffers.get(name) or MinuteBuffer()).series(int(now))
         series[name], start_ts = bins.values, bins.start_ts
-    summed = [sum(col) for col in zip(*series.values())]
-    recent = summed[-1 - RATE_MINUTES:-1]
-    rate_now = int(sum(recent) / len(recent)) if recent else 0
+    rate_now = _rate(series.values())
+    # 캐시 포함 분당 토큰. 공통 출구로 받는 출처만 값이 있다
+    rate_now_all = _rate([(buffers_all or {}).get(n, MinuteBuffer()).series(int(now)).values for n in STACKED])
 
     return {
         "now": now,
@@ -137,6 +144,7 @@ def build_state(runners: dict, buffers: dict, config: Config, now: float, starte
         "limits_all": _all_limit_rows(limits_by_source, sources),
         "minutes": {"start_ts": start_ts, "bin_seconds": 60, "series": series},
         "rate_now": rate_now,
+        "rate_now_all": rate_now_all,
         "rate_down": rate_down,
         "today": {"by_source": today_by_source,
                   "tokens": sum(t["input"] + t["output"] for t in today_by_source.values()),
@@ -152,6 +160,7 @@ class Hub:
         self.supervisor = None             # launcher.Supervisor. serve가 붙인다
         self.started_at = clock()
         self.buffers = {name: MinuteBuffer() for name in STACKED}
+        self.buffers_all = {name: MinuteBuffer() for name in STACKED}     # 캐시 포함
         self._subscribers: list[queue.Queue] = []
         self._lock = threading.Lock()
         self._merge_lock = threading.Lock()
@@ -159,7 +168,7 @@ class Hub:
 
     def state(self) -> dict:
         return build_state(self.runners, self.buffers, self.config, self._clock(), self.started_at,
-                           self.supervisor.status if self.supervisor else None)
+                           self.supervisor.status if self.supervisor else None, buffers_all=self.buffers_all)
 
     def subscribe(self) -> queue.Queue:
         q = queue.Queue(maxsize=16)
@@ -184,6 +193,8 @@ class Hub:
                 reading = runner.reading if runner else None
                 if reading is not None and reading.minute_tokens is not None:
                     self.buffers[name].merge(reading.minute_tokens)
+                if reading is not None and reading.minute_tokens_all is not None:
+                    self.buffers_all[name].merge(reading.minute_tokens_all)
         with self._lock:
             now = self._clock()
             if now - self._last_sent < NOTIFY_MIN_INTERVAL:

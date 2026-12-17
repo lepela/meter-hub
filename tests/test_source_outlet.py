@@ -34,6 +34,7 @@ class OutletParseTest(unittest.TestCase):
     def test_minutes_today_cost_and_observed(self):
         r = outlet.parse(PAYLOAD, now=1000, name="codex")
         self.assertEqual(r.minute_tokens, Bins(60, 60, [11, 22]))
+        self.assertEqual(r.minute_tokens_all, Bins(60, 60, [1015, 1026]))      # 입력+출력+캐시 읽기+캐시 쓰기
         self.assertEqual(r.today, Today(7, 8, 9, 1, 4))
         self.assertEqual((r.cost_today_usd, r.cost_basis, r.today_since, r.observed_at), (1.25, "estimated", 900.0, 990.0))
 

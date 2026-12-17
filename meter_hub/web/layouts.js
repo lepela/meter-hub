@@ -3,8 +3,6 @@
 (function () {
   const MH = window.MH;
   const TYPES = ["input", "output", "cache_read", "cache_write"];
-  const TYPE_NAMES = { input: "입력", output: "출력", cache_read: "캐시 읽기", cache_write: "캐시 쓰기" };
-  const TYPE_ALPHA = { input: 1, output: 0.75, cache_read: 0.55, cache_write: 0.35 };
   const ORDER = ["claude", "codex", "agy", "ghcp"];
   const $ = id => document.getElementById(id);
   const last = (arr, n) => (arr || []).slice(-n);
@@ -49,6 +47,7 @@
         const t = bySource[source];
         const total = TYPES.reduce((a, k) => a + (t[k] || 0), 0);
         return { source, total, uncached: (t.input || 0) + (t.output || 0),
+                 uncachedShare: total ? (((t.input || 0) + (t.output || 0)) / total) * 100 : 0,
                  parts: TYPES.map(k => ({ type: k, share: total ? ((t[k] || 0) / total) * 100 : 0 })) };
       });
     const max = Math.max(0, ...rows.map(r => r.total));
@@ -68,16 +67,16 @@
     return stacked;
   }
 
-  // 오늘 토큰 도구×종류 막대. C안과 W가 함께 쓴다. 끝 숫자는 캐시 포함 전체와 캐시 제외(스펙 §5)
+  // 오늘 토큰 막대. C안과 W가 함께 쓴다. 막대 길이는 캐시 포함 합계(가장 큰 출처 기준),
+  // 막대 안은 입출력(진하게)과 캐시(옅게). 끝 숫자는 「입출력」·「캐시 포함」 두 열
   function fillBars(state) {
     const t = state.today || {};
     const types = $("types");
     types.textContent = "";
-    for (const k of TYPES) {
-      const item = MH.node("span", "item", null, types);
-      const sw = MH.node("span", "swatch", null, item);
-      sw.style.opacity = TYPE_ALPHA[k];
-      MH.node("span", null, TYPE_NAMES[k], item);
+    for (const [cls, text] of [["io", "입출력"], ["all", "캐시 포함"]]) {
+      const item = MH.node("span", "col " + cls, null, types);
+      MH.node("span", "swatch " + cls, null, item);
+      MH.node("span", null, text, item);
     }
     const box = $("bars");
     box.textContent = "";
@@ -90,12 +89,12 @@
       const lane = MH.node("span", "lane", null, row);
       const bar = MH.node("span", "bar", null, lane);
       bar.style.width = r.width + "%";
-      for (const p of r.parts) {
-        const seg = MH.node("span", `seg c-${r.source}`, null, bar);
-        seg.style.width = p.share + "%";
-        seg.style.opacity = TYPE_ALPHA[p.type];
-      }
-      MH.node("span", "num", `${MH.fmtTokens(r.total)} 전체 · ${MH.fmtTokens(r.uncached)} 캐시 제외`, row);
+      const io = MH.node("span", `seg c-${r.source}`, null, bar);
+      io.style.width = r.uncachedShare + "%";
+      const cache = MH.node("span", `seg c-${r.source} cache`, null, bar);
+      cache.style.width = (100 - r.uncachedShare) + "%";
+      MH.node("span", "num io", MH.fmtTokens(r.uncached), row);
+      MH.node("span", "num all", MH.fmtTokens(r.total), row);
     }
     const foot = $("bars-foot");
     const missing = (t.missing || []).filter(k => MH.NAMES[k]).map(k => MH.NAMES[k]);
@@ -130,7 +129,7 @@
     skeleton: `
       <section class="panel flow">
         <header class="panel-head">
-          <span class="title">분당 토큰 · 최근 3시간 · 캐시 제외 <span class="since" id="since"></span></span>
+          <span class="title">분당 토큰 · 최근 3시간</span>
           <span class="legend" id="legend"></span>
         </header>
         ${FLOW}
@@ -140,8 +139,6 @@
       MH.legend($("legend"), stackedOf(state), state.sources || {});
       const n = (state.minutes.series.claude || state.minutes.series.codex || []).length || 180;
       drawFlow(state, n, [[0, "-3시간"], [60, "-2시간"], [120, "-1시간"], [n - 1, "지금"]]);
-      const since = $("since");
-      since.textContent = state.started_at > state.minutes.start_ts ? `· 허브 시작 ${MH.fmtClock(state.started_at)} 이후` : "";
       const box = $("chips");
       box.textContent = "";
       for (const [title, value, sub, warn] of MH.kpiItems(state)) {
@@ -170,7 +167,7 @@
         <svg class="area" id="area"></svg>
       </section>
       <section class="panel bars">
-        <header class="panel-head"><span class="title">오늘 토큰 · 도구별 · 종류별 · 캐시 포함</span><span class="types" id="types"></span></header>
+        <header class="panel-head bars-head"><span class="title">오늘 토큰</span><span class="types" id="types"></span></header>
         <div id="bars"></div>
         <div class="bars-foot" id="bars-foot"></div>
       </section>
@@ -189,9 +186,9 @@
 
   // ── W 배치(배경화면 전용, 스펙 §10). 1920×1200 무대 ──
   const STATUS_ORDER = ["claude", "codex", "agy", "ghcp", "azsql"];
-  const STATE_TEXT = { ok: "연결됨", idle: "연결됨 · 유휴", down: "끊김" };
-  const LAUNCH_TEXT = { waiting: "꺼지면 다시 띄움", off: "허브가 띄우지 않음", starting: "다시 띄우는 중",
-                        stopped: "다시 띄우기 멈춤", port_busy: "포트 사용 중" };
+  // 정상일 때는 문구를 쓰지 않는다(점 색으로 충분하다). 유휴·끊김과 다시 띄우기의 문제 상태만 적는다
+  const STATE_TEXT = { ok: "", idle: "유휴", down: "끊김" };
+  const LAUNCH_TEXT = { starting: "다시 띄우는 중", stopped: "다시 띄우기 멈춤", port_busy: "포트 사용 중" };
   const W_LIMIT_ROWS = 16;
 
   // 계측기 상태 칸. 상태(sources)에 없는 출처는 설정에서 끈 것이다. 칸을 두지 않는다
@@ -199,7 +196,7 @@
     return STATUS_ORDER.filter(k => sources && sources[k]).map(k => {
       const s = sources[k];
       return { source: k, name: MH.NAMES[k] || k, state: s.state, stateText: STATE_TEXT[s.state] || "",
-               launchText: LAUNCH_TEXT[(s.launch || {}).state] || LAUNCH_TEXT.off };
+               launchText: LAUNCH_TEXT[(s.launch || {}).state] || "" };
     });
   }
 
@@ -218,7 +215,7 @@
       </section>
       <section class="panel flow">
         <header class="panel-head">
-          <span class="title">분당 토큰 · 최근 3시간 · 캐시 제외 <span class="since" id="since"></span></span>
+          <span class="title">분당 토큰 · 최근 3시간</span>
           <span class="legend" id="legend"></span>
         </header>
         ${FLOW}
@@ -228,19 +225,27 @@
         <div id="limits"></div>
       </section>
       <section class="panel bars">
-        <header class="panel-head"><span class="title">오늘 토큰 · 도구별 · 종류별 · 캐시 포함</span><span class="types" id="types"></span></header>
+        <header class="panel-head bars-head"><span class="title">오늘 토큰</span><span class="types" id="types"></span></header>
         <div id="bars"></div>
         <div class="bars-foot" id="bars-foot"></div>
       </section>`,
     fill(state) {
       const src = state.sources || {};
       MH.kpis($("kpis"), state);
-      // 다섯째 카드(오늘 캐시 비중)는 W에만 있다. 값은 글자로 넣는다
-      const [title, value, sub, warn] = MH.cacheShareItem(state.today || {});
+      // 다섯째 카드(캐시 비중)는 W에만 있다. 아래 줄은 출처 색 점과 비중. 값은 글자로 넣는다
+      const [title, value, sub, warn, parts] = MH.cacheShareItem(state.today || {});
       const card = MH.node("div", "kpi share", null, $("kpis"));
       MH.node("span", "title", title, card);
       MH.node("span", "value", value, card);
-      MH.node("span", "sub" + (warn ? " warn" : ""), sub, card);
+      if (warn) MH.node("span", "sub warn", sub, card);
+      else {
+        const shares = MH.node("span", "sub shares", null, card);
+        for (const p of parts) {
+          const item = MH.node("span", "share", null, shares);
+          MH.node("span", `dot c-${p.source}`, null, item);
+          MH.node("span", null, p.pct, item);
+        }
+      }
       $("clock").textContent = MH.fmtClock(state.now);
       const status = $("status");
       status.textContent = "";
@@ -249,13 +254,12 @@
         const name = MH.node("span", "name", null, cell);
         MH.node("span", `dot c-${c.source}`, null, name);
         MH.node("span", null, c.name, name);
-        MH.node("span", "state " + (c.state === "ok" ? "ok" : c.state === "down" ? "warn" : ""), c.stateText, cell);
-        MH.node("span", "launch", c.launchText, cell);
+        if (c.stateText) MH.node("span", "state " + (c.state === "down" ? "warn" : ""), c.stateText, cell);
+        if (c.launchText) MH.node("span", "launch", c.launchText, cell);
       }
       MH.legend($("legend"), stackedOf(state), src);
       const n = (state.minutes.series.claude || state.minutes.series.codex || []).length || 180;
       drawFlow(state, n, [[0, "-3시간"], [60, "-2시간"], [120, "-1시간"], [n - 1, "지금"]]);
-      $("since").textContent = state.started_at > state.minutes.start_ts ? `· 허브 시작 ${MH.fmtClock(state.started_at)} 이후` : "";
       fillBars(state);
       const capped = capRows(state.limits_all || []);
       const box = $("limits");
