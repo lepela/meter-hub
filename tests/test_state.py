@@ -116,6 +116,14 @@ class BuildStateTest(unittest.TestCase):
         s = self.build(runners)
         self.assertEqual(s["sources"]["codex"]["dashboard"], "http://127.0.0.1:8766/")
 
+    def test_claude_live_sessions_pass_through(self):
+        live = {"items": [{"session_id": "s1", "state": "decision"}], "counts": {"decision": 1}}
+        runners = {"claude": FakeRunner(Reading("claude", extra={"live": live})),
+                   "codex": FakeRunner(Reading("codex"))}
+        s = self.build(runners)
+        self.assertEqual(s["sources"]["claude"]["live"], live)
+        self.assertNotIn("live", s["sources"]["codex"])
+
     def test_cost_by_source_keeps_claude_only_total(self):
         runners = {"claude": FakeRunner(Reading("claude", today=Today(1, 2, 0, 0, 3), cost_today_usd=1.5,
                                                 cost_basis="reported")),

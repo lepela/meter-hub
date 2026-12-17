@@ -17,7 +17,8 @@ PAYLOAD = {
                            "cache_read": [999, 999], "cache_write": [5, 5], "requests": [1, 1]}},
     "today": {"since_ts": 900, "tokens": {"input": 7, "output": 8, "reasoning": 2, "cache_read": 9, "cache_write": 1},
               "requests": 4, "api_usd": {"value": 1.25, "basis": "estimated", "unpriced_requests": 0}},
-    "cycle": None, "prices_version": "2026-12-16", "extra": {},
+    "cycle": None, "prices_version": "2026-12-16",
+    "extra": {"live": {"items": [{"session_id": "s1", "state": "waiting"}], "counts": {"waiting": 1}}},
 }
 
 
@@ -35,6 +36,10 @@ class OutletParseTest(unittest.TestCase):
         self.assertEqual(r.minute_tokens, Bins(60, 60, [11, 22]))
         self.assertEqual(r.today, Today(7, 8, 9, 1, 4))
         self.assertEqual((r.cost_today_usd, r.cost_basis, r.today_since, r.observed_at), (1.25, "estimated", 900.0, 990.0))
+
+    def test_extra_is_kept_for_screens(self):
+        r = outlet.parse(PAYLOAD, now=1000, name="claude")
+        self.assertEqual(r.extra["live"]["counts"], {"waiting": 1})
 
     def test_missing_blocks_are_none(self):
         p = dict(PAYLOAD, minutes=None, today=None, last_activity_at=None, limits=[])

@@ -15,7 +15,7 @@
 
 ## 불변식
 
-- 계측기에 보내는 HTTP 요청은 `GET`뿐이다. 계측기 코드·DB·설정 파일을 읽거나 쓰지 않는다. 값은 HTTP 출구로만 읽는다
+- 계측기에 보내는 HTTP 요청은 `GET`뿐이다. 예외는 하나다: 허브 위젯(`widget_host.py`)에서 Claude 세션 줄을 누르면 usage-monitor의 `POST /api/sessions/{id}/seen`을 보낸다(2026-12-17). 계측기 코드·DB·설정 파일을 읽거나 쓰지 않는다. 값은 HTTP 출구로만 읽는다
 - 꺼진 계측기를 띄울 수 있다. 실행 명령은 `config.toml`의 `[sources.<이름>.launch]`로만 받는다. 계측기 프로세스를 끝내거나 재시작하지 않는다. 계측기 폴더에 파일을 쓰지 않는다(실행 로그는 `%LOCALAPPDATA%\meter-hub\launch`). 조건과 상한은 스펙 §11
 - 로그인·MFA가 필요한 계측기(`azsql`)는 띄우지 않는다(`C:\work\CLAUDE.md` §7)
 - 토큰·자격 증명 파일(`server.token`, `~/.claude/.credentials.json` 등)을 읽지 않는다. 인증이 필요한 출구는 쓰지 않는다
