@@ -59,6 +59,9 @@ class ServerTest(unittest.TestCase):
     def test_hub_widget_page_served(self):
         self.assertEqual(self.status("/widget"), 200)
         self.assertEqual(self.status("/static/hub-widget.js"), 200)
+        self.assertEqual(self.status("/static/hub-widget-lib.js"), 200)
+        for name in ("claude", "codex", "agy", "ghcp"):
+            self.assertEqual(self.status(f"/static/icon-{name}.svg"), 200, name)
 
     def test_wall_page_served(self):
         self.assertEqual(self.status("/wall"), 200)

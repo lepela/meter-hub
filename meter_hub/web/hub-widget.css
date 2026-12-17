@@ -50,7 +50,11 @@ html, body {
   border-left: 3px solid var(--c); border-radius: 2px; padding: 5px 0 5px 8px;
   background: rgba(255, 255, 255, 0.02);
 }
-.src-head { display: flex; align-items: baseline; gap: 6px; height: 18px; white-space: nowrap; }
+.src-head { display: flex; align-items: center; gap: 6px; height: 18px; white-space: nowrap; }
+.ico { width: 14px; height: 14px; flex: none; display: inline-block; vertical-align: -2px; }
+.live-head .ico, .recent-head .ico { width: 12px; height: 12px; margin-right: 5px; }
+.band-toggle { height: 20px; display: flex; align-items: center; padding-left: 9px; font-size: 11px; color: var(--text-3); cursor: pointer; border-radius: 2px; }
+.band-toggle:hover { color: var(--text-1); background: var(--track); }
 .src-head b { font-size: 13px; font-weight: 600; }
 .src-sub { color: var(--text-3); font-size: 11px; overflow: hidden; text-overflow: ellipsis; }
 .cost { margin-left: auto; font-size: 13px; font-weight: 600; }
