@@ -101,7 +101,7 @@ function renderSources(s) {
   const sum = costs.reduce((a, c) => a + c.usd, 0);
   $('total').textContent = costs.length ? '오늘 ' + money(sum, costs.some(c => c.basis === 'estimated')) : '';
   const down = names.filter(n => s.sources[n].state === 'down').map(n => NAMES[n]);
-  $('status-text').textContent = `갱신 ${clock(s.now)} · ` + (down.length ? `끊김: ${down.join(', ')}` : `${names.length}곳 모두 연결`);
+  if (Date.now() >= flashUntil) $('status-text').textContent = `갱신 ${clock(s.now)} · ` + (down.length ? `끊김: ${down.join(', ')}` : `${names.length}곳 모두 연결`);
 }
 
 // ── 60분 차트 ───────────────────────────────────────
@@ -236,6 +236,23 @@ $('btn-size').addEventListener('click', () => {
   applySize(cur === 'mini' ? lastFull : cur === 'l' ? 'm' : 'l');
 });
 $('btn-mini').addEventListener('click', () => applySize(document.body.dataset.size === 'mini' ? lastFull : 'mini'));
+// 캡처: 조작 버튼을 숨기고 한 번 그린 뒤 창 프로그램이 창 영역을 찍는다. 결과는 상태 줄에 4초 보인다
+let flashUntil = 0;
+function flash(text) {
+  flashUntil = Date.now() + 4000;
+  $('status-text').textContent = text;
+  setTimeout(render, 4100);
+}
+$('btn-capture').addEventListener('click', async () => {
+  const api = hostApi();
+  if (!api || !api.capture) return flash('캡처는 위젯 창에서만 됩니다');
+  document.body.classList.add('capturing');
+  await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+  let res;
+  try { res = await api.capture(); } catch (e) { res = { ok: false, error: String(e) }; }
+  document.body.classList.remove('capturing');
+  flash(res && res.ok ? `캡처 저장 ${res.name}` + (res.clipboard ? ' · 클립보드에 복사' : '') : `캡처 실패: ${res ? res.error : ''}`);
+});
 $('btn-opacity').addEventListener('click', () => {
   const next = OPACITY_LEVELS[(OPACITY_LEVELS.indexOf(opacity) + 1) % OPACITY_LEVELS.length];
   showOpacity(next);
