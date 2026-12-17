@@ -35,14 +35,16 @@ html, body {
 /* ── 머리줄 ───────────────────────────── */
 .head { height: 22px; display: flex; align-items: center; gap: 8px; }
 .title { font-size: 11px; letter-spacing: 1.5px; color: var(--text-3); white-space: nowrap; }
-.total { font-size: 13px; font-weight: 600; color: var(--text-1); }
-.controls { margin-left: auto; display: flex; gap: 3px; opacity: 0.35; transition: opacity 0.15s; }
+.total { font-size: 13px; font-weight: 600; color: var(--text-1); white-space: nowrap; }
+.controls { margin-left: auto; display: flex; gap: 2px; flex: none; opacity: 0.35; transition: opacity 0.15s; }
 .stage:hover .controls { opacity: 1; }
 .controls button {
-  min-width: 22px; height: 20px; padding: 0 5px; border: 0; border-radius: 3px;
+  min-width: 20px; height: 20px; padding: 0 4px; border: 0; border-radius: 3px;
   background: var(--button); color: var(--text-3); font: 12px/1 system-ui; cursor: pointer;
 }
 .controls button:hover { color: var(--text-1); }
+.controls button svg { display: block; margin: auto; }
+body.capturing .controls { visibility: hidden; }          /* 캡처에 조작 버튼이 찍히지 않게 */
 
 /* ── 출처 칸 ──────────────────────────── */
 .sources { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }

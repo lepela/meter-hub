@@ -109,6 +109,46 @@ APP_LINK_RE = re.compile(r"^(codex://threads/[A-Za-z0-9-]{1,64}"
                          r"|ghapp://sessions/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$")
 
 
+CAPTURE_DIR = Path.home() / "Pictures" / "meter-hub"
+
+
+def capture_path(now: float, base: Path | None = None) -> Path:
+    """캡처 파일 경로: <사진>/meter-hub/meter-hub-YYYYMMDD-HHMMSS.png"""
+    return (base or CAPTURE_DIR) / time.strftime("meter-hub-%Y%m%d-%H%M%S.png", time.localtime(now))
+
+
+def dib_bytes(image) -> bytes:
+    """클립보드(CF_DIB)에 넣을 바이트. BMP 파일에서 앞 14바이트(파일 머리)를 뗀 것이다."""
+    import io
+    buf = io.BytesIO()
+    image.convert("RGB").save(buf, "BMP")
+    return buf.getvalue()[14:]
+
+
+def copy_image_to_clipboard(image) -> bool:
+    data = dib_bytes(image)
+    k32, u32 = ctypes.windll.kernel32, ctypes.windll.user32
+    k32.GlobalAlloc.restype = ctypes.c_void_p
+    k32.GlobalAlloc.argtypes = [ctypes.c_uint, ctypes.c_size_t]
+    k32.GlobalLock.restype = ctypes.c_void_p
+    k32.GlobalLock.argtypes = [ctypes.c_void_p]
+    k32.GlobalUnlock.argtypes = [ctypes.c_void_p]
+    u32.SetClipboardData.argtypes = [ctypes.c_uint, ctypes.c_void_p]
+    u32.SetClipboardData.restype = ctypes.c_void_p
+    handle = k32.GlobalAlloc(0x0042, len(data))                       # GMEM_MOVEABLE | GMEM_ZEROINIT
+    if not handle:
+        return False
+    ctypes.memmove(k32.GlobalLock(handle), data, len(data))
+    k32.GlobalUnlock(handle)
+    if not u32.OpenClipboard(None):
+        return False
+    try:
+        u32.EmptyClipboard()
+        return bool(u32.SetClipboardData(8, handle))                    # CF_DIB
+    finally:
+        u32.CloseClipboard()
+
+
 def is_local_base(url) -> bool:
     return isinstance(url, str) and url.startswith(("http://127.0.0.1:", "http://localhost:"))
 
@@ -197,6 +237,22 @@ class Api:
             apply_opacity(self._hwnd, self._state["opacity"])
         save_state(self._state)
         return self._state["opacity"]
+
+    def capture(self):
+        """위젯 창 영역을 PNG로 저장하고 클립보드에 복사한다. 페이지는 조작 버튼을 숨긴 뒤 부른다."""
+        if not self._hwnd:
+            return {"ok": False, "error": "창을 찾지 못했습니다"}
+        from PIL import ImageGrab
+        r = wintypes.RECT()
+        user32.GetWindowRect(self._hwnd, ctypes.byref(r))
+        try:
+            image = ImageGrab.grab(bbox=(r.left, r.top, r.right, r.bottom), all_screens=True)
+            path = capture_path(time.time())
+            path.parent.mkdir(parents=True, exist_ok=True)
+            image.save(path)
+        except OSError as exc:
+            return {"ok": False, "error": str(exc)}
+        return {"ok": True, "path": str(path), "name": path.name, "clipboard": copy_image_to_clipboard(image)}
 
     def get_state(self):
         return {"size": self._state["size"], "opacity": self._state.get("opacity", 100)}

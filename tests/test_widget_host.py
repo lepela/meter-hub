@@ -54,5 +54,20 @@ class WidgetStateTest(unittest.TestCase):
         self.assertEqual([c.args[0] for c in startfile.call_args_list], ok)
 
 
+class CaptureTest(unittest.TestCase):
+    def test_capture_path_is_dated_png_under_folder(self):
+        import time
+        base = Path(tempfile.mkdtemp())
+        t = time.mktime((2026, 12, 17, 13, 5, 9, 0, 0, -1))
+        self.assertEqual(widget_host.capture_path(t, base), base / "meter-hub-20261217-130509.png")
+
+    def test_dib_bytes_strip_bitmap_file_header(self):
+        from PIL import Image
+        img = Image.new("RGBA", (3, 2), (255, 0, 0, 128))
+        data = widget_host.dib_bytes(img)
+        self.assertEqual(int.from_bytes(data[0:4], "little"), 40)        # BITMAPINFOHEADER 크기
+        self.assertEqual((int.from_bytes(data[4:8], "little"), int.from_bytes(data[8:12], "little")), (3, 2))
+
+
 if __name__ == "__main__":
     unittest.main()

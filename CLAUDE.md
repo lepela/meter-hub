@@ -26,5 +26,5 @@
 - 허브 서버(`run.pyw`, `serve`)는 표준 라이브러리만 쓴다. 허브 위젯(`widget.pyw`, `meter_hub/widget_host.py`)만 pywebview·pystray·Pillow를 쓴다(`pip install ".[widget]"`)
 - 1920×480 화면(`index.html`·`layouts.js`·`render.js`)과 배경화면은 키오스크형이라 사용자가 다시 정할 때까지 손대지 않는다(2026-12-16). 허브 위젯은 `hub-widget.*`에만 둔다
 - 계측기 출구 형식의 정본은 `docs/contracts/meter-outlet.md`, 단가표는 `docs/contracts/model-prices.toml`이다
-- 출처 아이콘(`web/icon-claude.svg`·`icon-codex.svg`·`icon-agy.svg`·`icon-ghcp.svg`)은 LobeHub Icons(`@lobehub/icons-static-svg` 1.107.0, MIT)의 `claude-color`·`codex-color`·`antigravity-color`·`githubcopilot`이다. `icon-ghcp.svg`만 채움색을 `currentColor`에서 `#e8eef4`로 바꿨다. 상표는 각 회사의 것이다(2026-12-17)
+- 출처 아이콘(`web/icon-claude.svg`·`icon-codex.svg`·`icon-agy.svg`·`icon-ghcp.svg`)은 LobeHub Icons(`@lobehub/icons-static-svg` 1.107.0, MIT)의 `claude-color`·`codex-color`·`antigravity-color`·`githubcopilot`이다. `icon-ghcp.svg`는 채움색을 `currentColor`에서 `#e8eef4`로, `icon-codex.svg`는 흰 바탕 사각형을 지웠다. 상표는 각 회사의 것이다(2026-12-17)
 - 브레인스토밍 목업(`.superpowers/`)은 커밋하지 않는다
