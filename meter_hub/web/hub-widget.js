@@ -23,8 +23,8 @@ const nowSec = () => Date.now() / 1000;
 const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function clock(ts) {
   if (!ts) return '—';
-  const d = new Date(ts * 1000);
-  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const d = new Date(ts * 1000), hm = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return d.toDateString() === new Date().toDateString() ? hm : `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${hm}`;   // 오늘이 아니면 날짜도
 }
 function left(sec) {
   sec = Math.max(0, Math.round(sec));
@@ -58,11 +58,13 @@ function limitRow(name, l, first) {
   const pct = l.unlimited ? '∞' : unknown ? '—' : pctText(l.used_pct) + '%';
   const width = unknown ? 0 : Math.min(100, l.used_pct);
   const sev = unknown ? '' : 'sev-' + severity(l.used_pct);
-  const rst = l.resets_at && !l.reset_passed ? left(l.resets_at - nowSec()) : '';
-  return `<div class="lim${first ? ' first' : ''}" title="${esc(l.label)}${rst ? ' · 리셋 ' + clock(l.resets_at) : ''}">`
+  const tail = window.HUBW.limitTail(l, nowSec());
+  const rst = !tail.at ? '' : tail.warn ? `소진 ${clock(tail.at)}` : left(tail.at - nowSec());
+  const tip = l.resets_at && !l.reset_passed ? ' · 리셋 ' + clock(l.resets_at) + (tail.warn ? ` · 지금 속도면 ${clock(tail.at)}에 소진` : '') : '';
+  return `<div class="lim${first ? ' first' : ''}" title="${esc(l.label)}${tip}">`
     + `<span class="lab">${esc(limitLabel(name, l.label))}</span>`
     + `<div class="bar"><div class="${sev}" style="width:${width}%"></div></div>`
-    + `<span class="pct">${pct}</span><span class="rst">${rst}</span></div>`;
+    + `<span class="pct">${pct}</span><span class="rst${tail.warn ? ' warn' : ''}">${rst}</span></div>`;
 }
 
 // 출처 아이콘(LobeHub Icons, MIT). 파일은 web/icon-<출처>.svg
@@ -99,7 +101,9 @@ function renderSources(s) {
   $('sources').innerHTML = names.map(n => sourceCard(n, s)).join('');
   const costs = Object.values(s.today.cost_by_source || {}).filter(c => c.usd != null);
   const sum = costs.reduce((a, c) => a + c.usd, 0);
-  $('total').textContent = costs.length ? '오늘 ' + money(sum, costs.some(c => c.basis === 'estimated')) : '';
+  $('total').textContent = costs.length ? '오늘 ' + money(sum) : '';
+  $('total').title = ORDER.filter(n => (s.today.cost_by_source || {})[n] && s.today.cost_by_source[n].usd != null)
+    .map(n => `${NAMES[n]} ${money(s.today.cost_by_source[n].usd)}`).join('\n');
   const down = names.filter(n => s.sources[n].state === 'down').map(n => NAMES[n]);
   if (Date.now() >= flashUntil) $('status-text').textContent = `갱신 ${clock(s.now)} · ` + (down.length ? `끊김: ${down.join(', ')}` : `${names.length}곳 모두 연결`);
 }
@@ -145,10 +149,27 @@ function renderChart(s) {
 }
 
 // ── 창 크기 ─────────────────────────────────────────
+// ── 크기 배율: 위젯 위에서 Ctrl+마우스 휠(5%씩, 50~200%) ──
+let scale = 1;
+function applyScale(next, tellHost = true) {
+  scale = Math.round(Math.min(2, Math.max(0.5, Math.round(next / 0.05) * 0.05)) * 100) / 100;
+  document.documentElement.style.zoom = scale === 1 ? '' : String(scale);
+  $('btn-size').title = `차트 보이기·숨기기 · 크기 ${Math.round(scale * 100)}% (Ctrl+마우스 휠)`;
+  store.set('hub-widget-scale', String(scale));
+  const api = hostApi();
+  if (api && tellHost && api.set_scale) api.set_scale(scale);
+  fitWindow();
+}
+window.addEventListener('wheel', e => {
+  if (!e.ctrlKey) return;
+  e.preventDefault();
+  applyScale(scale + (e.deltaY < 0 ? 0.05 : -0.05));
+}, { passive: false });
+
 function fitWindow() {
   const api = hostApi(), size = document.body.dataset.size;
-  const h = size === 'mini' ? MINI_HEIGHT : Math.ceil($('stage').getBoundingClientRect().height);
-  if (api) api.set_size(size, WIDTH, h);
+  const h = size === 'mini' ? MINI_HEIGHT : $('stage').offsetHeight;
+  if (api) api.set_size(size, Math.round(WIDTH * scale), Math.ceil(h * scale));
 }
 
 // ── Claude 세션 띠 ──────────────────────────────────
@@ -178,11 +199,9 @@ function renderLive(s) {
 // ── Codex·GHCP 최근 세션 ─────────────────────────────
 const RECENT_SOURCES = ['codex', 'ghcp'];
 const RECENT_ROWS = 3;              // 출처마다 보이는 줄 수
-const CLIENT_TEXT = { app: '앱', cli: 'CLI' };
 
 function recentRow(name, r, now) {
-  const title = r.title || r.folder || String(r.id).slice(0, 8);
-  const sub = [r.title && r.folder ? r.folder : '', CLIENT_TEXT[r.client] || ''].filter(Boolean).join(' · ');
+  const { title, sub } = window.HUBW.recentLabel(r);
   return `<div class="recent-row" data-link="${esc(r.link)}" style="--c:var(--${name})" title="${esc(title)}${sub ? ' — ' + esc(sub) : ''}">`
     + `<span class="t">${esc(title)}</span><span class="s">${esc(sub)}</span>`
     + `<span class="e">${r.last_activity_at ? left(now - r.last_activity_at) : ''}</span></div>`;
@@ -292,7 +311,7 @@ applySize(q || store.get('hub-widget-size', 'm'));
 showOpacity(100);
 window.addEventListener('pywebviewready', () => {
   const api = hostApi();
-  if (api.get_state) api.get_state().then(st => { showOpacity(st.opacity); if (st.size) applySize(st.size); });
+  if (api.get_state) api.get_state().then(st => { showOpacity(st.opacity); applyScale(st.scale || 1, false); if (st.size) applySize(st.size); });
   fitWindow();
 });
 setInterval(() => {

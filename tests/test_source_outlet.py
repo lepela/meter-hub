@@ -8,7 +8,8 @@ PAYLOAD = {
     "updated_at": 1000.0, "last_activity_at": 990.0,
     "limits": [
         {"id": "5h", "label": "5시간", "window_minutes": 300, "used_pct": 76.0, "resets_at": 5000.0,
-         "observed_at": 980.0, "unlimited": False, "basis": "observed", "forecast": None},
+         "observed_at": 980.0, "unlimited": False, "basis": "observed",
+         "forecast": {"rate_pct_per_hour": 30.0, "exhaust_at": 3000.0, "verdict": "exhaust_before_reset"}},
         {"id": "premium", "label": "프리미엄", "window_minutes": None, "used_pct": None, "resets_at": None,
          "observed_at": 970.0, "unlimited": True, "basis": "observed", "forecast": None},
     ],
@@ -29,6 +30,7 @@ class OutletParseTest(unittest.TestCase):
         five, prem = r.limits
         self.assertEqual((five.label, five.used_pct, five.resets_at, five.observed_at), ("Codex 5시간", 76.0, 5000.0, 980.0))
         self.assertTrue(prem.unlimited)
+        self.assertEqual((five.exhaust_at, prem.exhaust_at), (3000.0, None))     # 소진 예상 시각(허브 위젯 경고)
         self.assertIsNone(prem.used_pct)
 
     def test_minutes_today_cost_and_observed(self):

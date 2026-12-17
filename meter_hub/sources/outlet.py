@@ -9,8 +9,10 @@ SCHEMA = "meter-outlet/1"
 
 def _limit(name: str, source_label: str, item: dict) -> Limit:
     label = f"{source_label} {item.get('label') or item.get('id')}".strip()
+    forecast = item.get("forecast") if isinstance(item.get("forecast"), dict) else {}
     return Limit(f"{name}:{item.get('id')}", label, item.get("used_pct"), to_epoch(item.get("resets_at")),
-                 to_epoch(item.get("observed_at")), unlimited=bool(item.get("unlimited")))
+                 to_epoch(item.get("observed_at")), unlimited=bool(item.get("unlimited")),
+                 exhaust_at=to_epoch(forecast.get("exhaust_at")))
 
 
 def parse(payload: dict, now: float, name: str | None = None) -> Reading:

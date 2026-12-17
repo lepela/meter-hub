@@ -12,6 +12,7 @@ class Limit:
     resets_at: float | None   # epoch 초
     observed_at: float | None
     unlimited: bool = False   # 한도가 없는 좌석(GHCP). 화면은 % 대신 「무제한」
+    exhaust_at: float | None = None   # 지금 속도로 다 쓰는 예상 시각(공통 출구의 forecast). 리셋보다 빠른지는 화면이 본다
 
     def reset_passed(self, now: float) -> bool:
         return self.resets_at is not None and self.resets_at < now
