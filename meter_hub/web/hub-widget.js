@@ -2,7 +2,7 @@
 // 창 프로그램(widget_host.py)이 있으면 pywebview.api로 창 크기·투명도를 맞추고, 브라우저에서는 페이지 안에서만 흉내 낸다.
 'use strict';
 
-const ORDER = ['claude', 'codex', 'agy', 'ghcp', 'azsql'];
+const ORDER = ['claude', 'codex', 'agy', 'ghcp', 'azsql'];     // 설정에서 끈 출처는 state.sources에 없다
 const NAMES = { claude: 'Claude', codex: 'Codex', agy: 'Antigravity', ghcp: 'GHCP', azsql: 'Azure SQL' };
 const STACKED = ['claude', 'codex', 'agy', 'ghcp'];
 const WIDTH = 320, MINI_HEIGHT = 38;
@@ -136,9 +136,35 @@ function fitWindow() {
   if (api) api.set_size(size, WIDTH, h);
 }
 
+// ── Claude 세션 띠 ──────────────────────────────────
+const STATE_TEXT = { working: '작업 중', waiting: '승인·응답 대기', decision: '결정 필요', done: '완료', error: '오류' };
+const STATE_ORDER = ['waiting', 'decision', 'error', 'done', 'working'];
+const LIVE_BASE_ITEMS = 5;          // 기본으로 보이는 세션 수. 완료 아닌 세션이 더 많으면 모두 보인다
+const liveTitle = i => i.title || (i.cwd || '').split(/[\\/]/).filter(Boolean).pop() || String(i.session_id).slice(0, 8);
+const liveStatus = i => (STATE_TEXT[i.state] || i.state) + (i.detail ? ' · ' + i.detail : '');
+
+function renderLive(s) {
+  const claude = s.sources.claude;
+  const live = (claude && claude.live) || { items: [], counts: {} };
+  const items = live.items || [], now = nowSec();
+  const shown = items.slice(0, Math.max(LIVE_BASE_ITEMS, items.filter(i => i.state !== 'done').length));
+  const rows = shown.map(i =>
+    `<div class="live-row${i.seen ? '' : ' unseen'}${i.stale ? ' stale' : ''}" data-state="${esc(i.state)}" data-seen="${esc(i.session_id)}" data-app="${esc(i.app_session_id || '')}" title="${esc(liveTitle(i) + ' — ' + liveStatus(i))}">`
+    + `<span class="dot-st"></span><span class="t">${esc(liveTitle(i))}</span>`
+    + `<span class="s">${esc(liveStatus(i))}</span><span class="e">${left(now - i.state_ts)}</span></div>`);
+  if (items.length > shown.length) rows.push(`<div class="live-row more">외 ${items.length - shown.length}개</div>`);
+  const box = $('live');
+  box.innerHTML = rows.length ? '<div class="live-head">Claude 세션</div>' + rows.join('') : '';
+  box.hidden = !rows.length;
+  const counts = live.counts || {};
+  $('live-mini').innerHTML = STATE_ORDER.filter(st => counts[st]).map(st =>
+    `<span data-state="${st}" title="${STATE_TEXT[st]}"><i></i>${counts[st]}</span>`).join('');
+}
+
 function render() {
   if (!state) return;
   renderSources(state);
+  renderLive(state);
   renderChart(state);
   fitWindow();
 }
@@ -175,14 +201,13 @@ $('btn-close').addEventListener('click', () => {
   const api = hostApi();
   if (api) api.close(); else window.close();
 });
-// 출처 칸을 누르면 그 계측기의 대시보드를 연다
-$('sources').addEventListener('click', e => {
-  const el = e.target.closest('.src');
-  if (!el || document.body.dataset.size === 'mini') return;
-  const url = state && state.sources[el.dataset.src] && state.sources[el.dataset.src].dashboard;
-  if (!url) return;
+// 세션 줄을 누르면 확인함으로 표시하고 Claude 앱의 그 세션을 연다(창 프로그램이 usage-monitor에 알린다)
+$('live').addEventListener('click', e => {
+  const el = e.target.closest('.live-row[data-seen]');
   const api = hostApi();
-  if (api && api.open_url) api.open_url(url); else window.open(url, '_blank');
+  if (!el || !api || !api.open_session) return;
+  const claude = state && state.sources.claude;
+  api.open_session(el.dataset.seen, el.dataset.app || null, claude ? claude.dashboard : null);
 });
 
 // ── 연결 ───────────────────────────────────────────

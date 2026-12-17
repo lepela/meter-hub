@@ -5,7 +5,7 @@
 <title>Meter Hub</title>
 <link rel="stylesheet" href="/static/hub-widget.css">
 </head>
-<!-- 허브 위젯. 계측기 네 개(와 Azure SQL)를 창 하나에 모은다. /api/state·/stream만 읽는다.
+<!-- 허브 위젯. 계측기 네 개를 창 하나에 모은다. /api/state·/stream만 읽는다.
      구성은 body의 data-size(mini | m | l). 창 높이는 내용에 맞춰 hub-widget.js가 정한다 -->
 <body data-size="m">
 <div class="stage" id="stage">
@@ -21,12 +21,16 @@
   </header>
 
   <section class="sources" id="sources"></section>
+  <span class="live-mini" id="live-mini"></span>   <!-- mini: Claude 세션 상태별 개수 -->
 
   <section class="chart-box">
     <div class="chart-head"><span class="label">최근 60분 토큰 (캐시 제외)</span><span class="muted" id="chart-total"></span></div>
     <svg class="chart" id="chart"></svg>
     <div class="axis" id="axis"></div>
   </section>
+
+  <!-- Claude 세션 띠. 줄을 누르면 확인함으로 표시하고 Claude 앱의 그 세션을 연다 -->
+  <section class="live" id="live" hidden></section>
 
   <footer class="status" id="status">
     <span class="status-text" id="status-text">허브 연결 대기</span>

@@ -37,4 +37,5 @@ def parse(payload: dict, now: float, name: str | None = None) -> Reading:
         since = to_epoch(t.get("since_ts"))
 
     observed = to_epoch(payload.get("last_activity_at")) or to_epoch(payload.get("updated_at")) or now
-    return Reading(name, observed, limits, minute_tokens, today, cost, today_since=since, cost_basis=basis)
+    extra = payload.get("extra") if isinstance(payload.get("extra"), dict) else {}
+    return Reading(name, observed, limits, minute_tokens, today, cost, today_since=since, cost_basis=basis, extra=extra)

@@ -5,6 +5,7 @@
 - 창 위치·구성(mini | m | l)·투명도·보임 여부를 %LOCALAPPDATA%\\meter-hub\\widget.json 에 기억한다
 - 창 높이는 페이지(hub-widget.js)가 내용에 맞춰 알려 준다. 여기서는 모니터 배율을 곱해 맞춘다
 - × 버튼과 트레이 메뉴는 창을 숨기기만 한다. 끝내기는 트레이 메뉴에서
+- 하단의 Claude 세션 줄을 누르면 usage-monitor에 확인함을 알리고 Claude 앱의 그 세션을 연다
 
 이 모듈은 pywebview·pystray·Pillow가 있어야 한다. 허브 서버(serve)는 이것들 없이 돈다.
 창 위치·크기는 pywebview가 아니라 Win32 API로 다룬다(테두리 없는 창의 크기·배율 처리가 맞지 않는다).
@@ -12,10 +13,11 @@
 import ctypes
 import json
 import os
+import re
 import threading
 import time
+import urllib.parse
 import urllib.request
-import webbrowser
 from ctypes import wintypes
 from pathlib import Path
 
@@ -83,6 +85,20 @@ def keep_inside(x, y, w, h, work):
 
 def clamp_opacity(percent) -> int:
     return max(30, min(100, int(percent)))
+
+
+APP_SESSION_RE = re.compile(r"^local_[A-Za-z0-9-]{1,64}$")     # Claude 앱의 claude:// 처리기와 같은 규칙
+
+
+def session_url(app_session_id) -> str:
+    """앱의 그 세션으로 이동하는 링크. 앱 세션 ID를 모르거나 형식이 다르면 앱만 띄운다."""
+    if isinstance(app_session_id, str) and APP_SESSION_RE.match(app_session_id):
+        return f"claude://code/continue?session={app_session_id}"
+    return "claude://"
+
+
+def is_local_base(url) -> bool:
+    return isinstance(url, str) and url.startswith(("http://127.0.0.1:", "http://localhost:"))
 
 
 # ── Win32 창 다루기 ───────────────────────────────────
@@ -173,9 +189,22 @@ class Api:
     def get_state(self):
         return {"size": self._state["size"], "opacity": self._state.get("opacity", 100)}
 
-    def open_url(self, url):
-        if isinstance(url, str) and url.startswith(("http://127.0.0.1:", "http://localhost:")):
-            webbrowser.open(url)
+    def open_session(self, session_id, app_session_id=None, claude_base=None):
+        """Claude 세션 줄을 눌렀을 때: usage-monitor에 확인함을 알리고 Claude 앱의 그 세션을 연다.
+        확인 표시는 페이지가 아니라 여기서 보낸다(허브 페이지에서 4318로 보내면 출처가 달라 막힌다).
+        이 POST가 허브 쪽이 계측기에 보내는 유일한 GET 아닌 요청이다."""
+        if is_local_base(claude_base) and isinstance(session_id, str) and session_id:
+            url = claude_base.rstrip("/") + "/api/sessions/" + urllib.parse.quote(session_id, safe="") + "/seen"
+            try:
+                urllib.request.urlopen(urllib.request.Request(url, data=b"{}", method="POST",
+                                                              headers={"Content-Type": "application/json"}),
+                                       timeout=3).close()
+            except OSError:
+                pass                                # 다음 갱신에서 다시 보인다
+        try:
+            os.startfile(session_url(app_session_id))
+        except OSError:
+            pass
 
     def close(self):
         self._set_visible(False)
@@ -243,7 +272,6 @@ def _tray(api, state, quit_app):
     menu = pystray.Menu(
         pystray.MenuItem("위젯 보이기 / 숨기기", toggle, default=True, checked=lambda _: state.get("visible", True)),
         pystray.MenuItem("투명도", pystray.Menu(*(opacity_item(l) for l in OPACITY_LEVELS))),
-        pystray.MenuItem("허브 화면 열기", lambda *_: webbrowser.open(api._base + "/")),
         pystray.Menu.SEPARATOR,
         pystray.MenuItem("끝내기", lambda icon, _: (icon.stop(), quit_app())),
     )

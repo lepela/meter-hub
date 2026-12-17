@@ -23,19 +23,23 @@ class WidgetStateTest(unittest.TestCase):
         path.write_text("{깨진", encoding="utf-8")
         self.assertEqual(widget_host.load_state(path), widget_host.DEFAULTS)
 
-    def test_open_url_only_opens_local_meter_pages(self):
-        opened = []
-        api = widget_host.Api(dict(widget_host.DEFAULTS), "http://127.0.0.1:4340")
-        orig = widget_host.webbrowser.open
-        widget_host.webbrowser.open = opened.append
-        try:
-            api.open_url("http://127.0.0.1:8766/")
-            api.open_url("https://example.com/")
-            api.open_url(None)
-        finally:
-            widget_host.webbrowser.open = orig
-        self.assertEqual(opened, ["http://127.0.0.1:8766/"])
+    def test_session_url_only_for_app_session_ids(self):
+        self.assertEqual(widget_host.session_url("local_ab-12"), "claude://code/continue?session=local_ab-12")
+        self.assertEqual(widget_host.session_url("local_x;rm"), "claude://")
+        self.assertEqual(widget_host.session_url(None), "claude://")
 
+    def test_open_session_posts_seen_only_to_local_base(self):
+        from unittest import mock
+        api = widget_host.Api(dict(widget_host.DEFAULTS), "http://127.0.0.1:4340")
+        with mock.patch.object(widget_host.urllib.request, "urlopen") as urlopen, \
+                mock.patch.object(widget_host.os, "startfile", create=True) as startfile:
+            api.open_session("s 1", "local_abc", "http://127.0.0.1:4318/")
+            api.open_session("s2", None, "https://example.com/")
+        req = urlopen.call_args_list[0].args[0]
+        self.assertEqual((req.full_url, req.get_method()), ("http://127.0.0.1:4318/api/sessions/s%201/seen", "POST"))
+        self.assertEqual(urlopen.call_count, 1)                 # 바깥 주소로는 보내지 않는다
+        self.assertEqual([c.args[0] for c in startfile.call_args_list],
+                         ["claude://code/continue?session=local_abc", "claude://"])
 
 if __name__ == "__main__":
     unittest.main()

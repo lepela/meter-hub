@@ -43,6 +43,7 @@ class Reading:
     cost_today_usd: float | None = None
     today_since: float | None = None          # today 합계가 시작하는 그날 0시(epoch 초)
     cost_basis: str | None = None             # API 환산 비용의 근거: reported(도구 기록) · estimated(단가 계산)
+    extra: dict = field(default_factory=dict)  # 공통 출구의 계측기 고유 값. 허브 위젯이 Claude 세션 목록(live)을 쓴다
 
     def to_dict(self) -> dict:
         return asdict(self)

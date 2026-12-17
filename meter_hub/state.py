@@ -88,6 +88,8 @@ def build_state(runners: dict, buffers: dict, config: Config, now: float, starte
                          "observed_at": reading.observed_at if reading else None,
                          "launch": launch_status(name) if launch_status else dict(LAUNCH_OFF),
                          "dashboard": dashboards.get(name)}
+        if reading is not None and isinstance(reading.extra.get("live"), dict):
+            sources[name]["live"] = reading.extra["live"]          # Claude 세션 목록(허브 위젯 하단 띠)
         if reading is None:
             continue
         for limit in reading.limits:
