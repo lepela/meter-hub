@@ -36,3 +36,19 @@ test("최근 세션 띠(완료 개념 없음)는 기본 3줄", () => {
   assert.equal(v.rows.length, 3);
   assert.deepEqual(plain(v.toggle), { text: "외 2개 · 더보기", expand: true });
 });
+
+test("최근 세션 제목: 「New session」·빈 제목이면 작업 폴더 이름을 제목으로", () => {
+  assert.deepEqual(plain(HW.recentLabel({ title: "New session", folder: "usage_monitor_ghcp", client: "app", id: "x" })),
+                   { title: "usage_monitor_ghcp", sub: "앱" });
+  assert.deepEqual(plain(HW.recentLabel({ title: null, folder: "canvas", client: "cli", id: "x" })), { title: "canvas", sub: "CLI" });
+  assert.deepEqual(plain(HW.recentLabel({ title: "덤프 조사", folder: "cert", client: null, id: "x" })), { title: "덤프 조사", sub: "cert" });
+  assert.deepEqual(plain(HW.recentLabel({ title: null, folder: null, client: null, id: "0123456789" })), { title: "01234567", sub: "" });
+});
+
+test("한도 끝 칸: 소진 예상이 리셋보다 빠르면 경고", () => {
+  const now = 1000;
+  assert.deepEqual(plain(HW.limitTail({ resets_at: 5000, exhaust_at: 3000, reset_passed: false }, now)), { warn: true, at: 3000 });
+  assert.deepEqual(plain(HW.limitTail({ resets_at: 5000, exhaust_at: 6000, reset_passed: false }, now)), { warn: false, at: 5000 });
+  assert.deepEqual(plain(HW.limitTail({ resets_at: 5000, exhaust_at: null, reset_passed: false }, now)), { warn: false, at: 5000 });
+  assert.deepEqual(plain(HW.limitTail({ resets_at: 500, exhaust_at: 400, reset_passed: true }, now)), { warn: false, at: null });
+});

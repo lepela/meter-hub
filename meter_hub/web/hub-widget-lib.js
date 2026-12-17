@@ -13,5 +13,22 @@
     return { rows: all.slice(0, limit), toggle: { text: `외 ${all.length - limit}개 · 더보기`, expand: true } };
   }
 
-  window.HUBW = { visibleRows };
+  // 최근 세션 한 줄의 제목·보조 글. 「New session」이나 빈 제목은 구분이 안 되므로 작업 폴더 이름을 제목으로 쓴다
+  const CLIENT_TEXT = { app: '앱', cli: 'CLI' };
+  const DEFAULT_TITLE = /^\s*new session\s*$/i;
+  function recentLabel(r) {
+    const client = CLIENT_TEXT[r.client] || '';
+    const named = r.title && !DEFAULT_TITLE.test(r.title);
+    if (named) return { title: r.title, sub: [r.folder || '', client].filter(Boolean).join(' · ') };
+    return { title: r.folder || String(r.id || '').slice(0, 8), sub: client };
+  }
+
+  // 한도 줄 끝 칸: 리셋이 지났으면 at=null. 소진 예상이 리셋보다 빠르면 경고와 소진 시각, 아니면 리셋 시각
+  function limitTail(l, now) {
+    if (l.reset_passed || !l.resets_at) return { warn: false, at: null };
+    if (l.exhaust_at && l.exhaust_at < l.resets_at && l.exhaust_at > now) return { warn: true, at: l.exhaust_at };
+    return { warn: false, at: l.resets_at };
+  }
+
+  window.HUBW = { visibleRows, recentLabel, limitTail };
 })();

@@ -65,10 +65,11 @@ body.capturing .controls { visibility: hidden; }          /* 캡처에 조작 �
 .dot.idle { background: var(--idle-dot); }
 .dot.down { background: var(--critical); }
 .src.down { opacity: 0.6; }
-.lim { display: grid; grid-template-columns: 64px 1fr 44px 70px; align-items: center; gap: 6px; height: 18px; font-size: 12px; }
+.lim { display: grid; grid-template-columns: 60px 1fr 40px 90px; align-items: center; gap: 6px; height: 18px; font-size: 12px; }
 .lim .lab { color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lim .pct { text-align: right; font-weight: 600; }
 .lim .rst { color: var(--text-3); font-size: 11px; text-align: right; white-space: nowrap; }
+.lim .rst.warn { color: var(--warning); font-weight: 600; }      /* 지금 속도면 리셋 전에 다 쓴다 */
 .bar { height: 4px; background: var(--track); border-radius: 2px; overflow: hidden; }
 .bar > div { height: 100%; border-radius: 2px; width: 0; transition: width 0.6s; }
 .sev-good { background: var(--good); }

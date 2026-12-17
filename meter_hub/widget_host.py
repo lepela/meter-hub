@@ -29,7 +29,7 @@ HOME = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "meter-hub"
 STATE_PATH = HOME / "widget.json"
 TITLE = "Meter Hub"
 DEFAULTS = {"size": "m", "w": 320, "h": 400, "x": None, "y": None, "visible": True, "opacity": 100,
-            "auto_show": True}       # auto_show: Claude 세션에 확인 안 한 대기·결정 필요가 새로 생기면 숨긴 위젯을 띄운다
+            "auto_show": True, "scale": 1.0}   # scale: 위젯 크기 배율(Ctrl+마우스 휠, 50~200%)       # auto_show: Claude 세션에 확인 안 한 대기·결정 필요가 새로 생기면 숨긴 위젯을 띄운다
 SESSION_POLL_SEC = 3                 # 트레이 배지·툴팁을 맞추려고 허브 상태를 읽는 간격
 OPACITY_LEVELS = (100, 85, 70, 55, 40)
 MARGIN = 16
@@ -254,8 +254,15 @@ class Api:
             return {"ok": False, "error": str(exc)}
         return {"ok": True, "path": str(path), "name": path.name, "clipboard": copy_image_to_clipboard(image)}
 
+    def set_scale(self, scale):
+        """크기 배율을 50~200%로 맞춰 저장한다. 창 크기는 페이지가 배율을 곱해 set_size로 알린다."""
+        self._state["scale"] = round(max(0.5, min(2.0, float(scale))), 2)
+        save_state(self._state)
+        return self._state["scale"]
+
     def get_state(self):
-        return {"size": self._state["size"], "opacity": self._state.get("opacity", 100)}
+        return {"size": self._state["size"], "opacity": self._state.get("opacity", 100),
+                "scale": self._state.get("scale", 1.0)}
 
     def open_session(self, session_id, app_session_id=None, claude_base=None):
         """Claude 세션 줄을 눌렀을 때: usage-monitor에 확인함을 알리고 Claude 앱의 그 세션을 연다.

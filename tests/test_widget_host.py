@@ -54,6 +54,20 @@ class WidgetStateTest(unittest.TestCase):
         self.assertEqual([c.args[0] for c in startfile.call_args_list], ok)
 
 
+class ScaleTest(unittest.TestCase):
+    def test_scale_is_clamped_and_saved(self):
+        api = widget_host.Api(dict(widget_host.DEFAULTS), "http://127.0.0.1:4340")
+        path = Path(tempfile.mkdtemp()) / "widget.json"
+        orig = widget_host.STATE_PATH
+        widget_host.STATE_PATH = path
+        try:
+            self.assertEqual([api.set_scale(v) for v in (0.3, 1.234, 5)], [0.5, 1.23, 2.0])
+            self.assertEqual(widget_host.load_state(path)["scale"], 2.0)
+            self.assertEqual(api.get_state()["scale"], 2.0)
+        finally:
+            widget_host.STATE_PATH = orig
+
+
 class CaptureTest(unittest.TestCase):
     def test_capture_path_is_dated_png_under_folder(self):
         import time
