@@ -109,12 +109,28 @@ APP_LINK_RE = re.compile(r"^(codex://threads/[A-Za-z0-9-]{1,64}"
                          r"|ghapp://sessions/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$")
 
 
-CAPTURE_DIR = Path.home() / "Pictures" / "meter-hub"
+def pictures_dir() -> Path:
+    """Windows 「사진」 폴더(알려진 폴더 FOLDERID_Pictures). OneDrive로 옮겼으면 그 위치다. 못 읽으면 ~/Pictures."""
+    if os.name == "nt":
+        class GUID(ctypes.Structure):
+            _fields_ = [("d1", ctypes.c_ulong), ("d2", ctypes.c_ushort), ("d3", ctypes.c_ushort), ("d4", ctypes.c_ubyte * 8)]
+        folder = GUID(0x33E28130, 0x4E1E, 0x4676, (ctypes.c_ubyte * 8)(0x83, 0x5A, 0x98, 0x39, 0x5C, 0x3B, 0xC3, 0xBB))
+        out = ctypes.c_wchar_p()
+        if ctypes.windll.shell32.SHGetKnownFolderPath(ctypes.byref(folder), 0, None, ctypes.byref(out)) == 0:
+            try:
+                return Path(out.value)
+            finally:
+                ctypes.windll.ole32.CoTaskMemFree(out)
+    return Path.home() / "Pictures"
+
+
+def capture_dir() -> Path:
+    return pictures_dir() / "meter-hub"
 
 
 def capture_path(now: float, base: Path | None = None) -> Path:
     """캡처 파일 경로: <사진>/meter-hub/meter-hub-YYYYMMDD-HHMMSS.png"""
-    return (base or CAPTURE_DIR) / time.strftime("meter-hub-%Y%m%d-%H%M%S.png", time.localtime(now))
+    return (base or capture_dir()) / time.strftime("meter-hub-%Y%m%d-%H%M%S.png", time.localtime(now))
 
 
 def dib_bytes(image) -> bytes:
