@@ -69,6 +69,14 @@ class ScaleTest(unittest.TestCase):
 
 
 class CaptureTest(unittest.TestCase):
+    def test_capture_dir_is_windows_pictures_folder(self):
+        import os
+        if os.name != "nt":
+            self.skipTest("Windows 알려진 폴더")
+        pics = widget_host.pictures_dir()
+        self.assertTrue(pics.is_absolute() and pics.is_dir(), pics)
+        self.assertEqual(widget_host.capture_dir(), pics / "meter-hub")
+
     def test_capture_path_is_dated_png_under_folder(self):
         import time
         base = Path(tempfile.mkdtemp())
